@@ -21,6 +21,45 @@ Vite + React + TypeScript alapú squash liga prototípus.
 
 Megjegyzés: a `netlify.toml` már benne van a projektben, így a belső útvonalak, például a `/bajnoksag/...` oldalak közvetlen megnyitással is működni fognak.
 
+## GitHub átadás
+
+Ha a megrendelő vagy a webhosztingot kezelő fél GitHubon szeretné átvenni a projektet, ez a javasolt folyamat:
+
+1. Hozz létre egy privát vagy publikus GitHub repositoryt.
+2. Töltsd fel a teljes projektet.
+3. Ellenőrizd, hogy a `dist/` mappa ne maradjon ki a build után sem, mert ebből készül a telepíthető weboldal.
+4. A repository `README.md` fájljában hagyd bent a build és deploy lépéseket.
+5. A repository linkjét küldd el nekik, vagy add hozzá őket collaboratornak.
+
+Szükséges helyi parancsok:
+
+```bash
+npm install
+npm run build
+```
+
+A kész statikus weboldal a `dist/` mappában lesz.
+
+### Mit kell nekik átadni
+
+- a GitHub repository linkjét
+- a `dist/` mappa tartalmát, ha nem GitHubról deployolnak
+- a Supabase környezeti változókat:
+  - `VITE_SUPABASE_URL`
+  - `VITE_SUPABASE_ANON_KEY`
+- a domainhez tartozó SPA rewrite szabályt, ha nem Netlify-t használnak
+
+### Mit ne adj át
+
+- `SUPABASE_SERVICE_ROLE_KEY`
+- egyéb titkos kulcsokat, amelyek nem kellenek a frontend működéséhez
+
+### Rövid átadási üzenet
+
+```text
+A projektet GitHubon át tudom adni, onnan le tudjátok húzni és a saját tárhelyetekre fel tudjátok tenni. A buildhez elég az npm install és az npm run build, a kész weboldal a dist mappában van. A működéshez még a Supabase URL és az anon kulcs szükséges. Ha nem Netlify-t használtok, akkor egy SPA rewrite szabály is kell, hogy a belső oldalak közvetlen megnyitásnál is működjenek.
+```
+
 ## Supabase
 
 A projekt már Supabase-re van kötve. Ehhez ez kell:
