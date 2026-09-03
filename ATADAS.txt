@@ -1,0 +1,115 @@
+Arasz-Öntöde Squashliga - átadási dokumentum
+
+Ez a fájl összefoglalja, mit tartalmaz a projekt, hogyan lehet futtatni, és mit kell átadni az üzemeltetéshez.
+
+1. Projekt összefoglaló
+
+- A weboldal Vite + React + TypeScript alapú.
+- A működéshez Supabase backend szolgáltatás kapcsolódik.
+- A publikus oldal és az admin felület is ugyanebből a frontendből fut.
+- A kész weboldal statikus buildként kerül ki, ezért bármely megfelelő hosting szolgáltatáson működik.
+
+2. Fő funkciók
+
+- publikus ligaoldalak
+- szabályzat és információs oldalak
+- eredménybeküldés
+- admin belépés és admin kezelés
+- korábbi szezonok és eredmények megjelenítése
+
+3. Helyi futtatás
+
+Szükséges parancsok:
+
+```bash
+npm install
+npm run dev
+```
+
+Production build:
+
+```bash
+npm run build
+```
+
+Ellenőrzéshez:
+
+```bash
+npm run test
+```
+
+4. Deployment
+
+- A kész build a `dist/` mappába kerül.
+- Ezt kell feltölteni a tárhelyre, ha nem Git-alapú deployt használtok.
+- Netlify esetén a projekt már tartalmazza a szükséges `netlify.toml` beállítást.
+
+Ajánlott lépések:
+
+1. `npm install`
+2. `npm run build`
+3. a `dist/` tartalmának feltöltése vagy GitHubról való deploy
+4. a környezeti változók beállítása
+
+5. Szükséges környezeti változók
+
+Frontendhez ezek kellenek:
+
+```text
+VITE_SUPABASE_URL=https://fnikgmsyooyxhfvvfjeh.supabase.co/
+VITE_SUPABASE_ANON_KEY=sb_publishable_bJyqBlK7fk-NbCf4IWlMqQ_yZau2sdn
+```
+
+Fontos:
+
+- Ezeket a frontend futtatásához kell megadni.
+- A `SUPABASE_SERVICE_ROLE_KEY` nem szükséges a kliensoldali működéshez, és nem szabad átadni.
+
+6. SPA rewrite szabály
+
+A projekt single-page application, ezért a belső útvonalakat a hostingnak az `index.html`-re kell visszairányítania.
+
+Példák:
+
+- `/admin`
+- `/rules`
+- `/ligatortenet`
+- `/bajnoksag/...`
+
+Netlify esetén ez már meg van oldva.
+Más tárhelyen a hosting oldali rewrite vagy fallback szabályt be kell állítani.
+
+7. Adatforrás és háttérrendszer
+
+- A projekt Supabase-t használ.
+- A schema a `supabase/schema.sql` fájlban található.
+- Ha új Supabase projektet használtok, ezt a sémát létre kell hozni.
+- A repository tartalmazza a szükséges migrációkat is a `supabase/migrations/` mappában.
+
+8. Mit kell átadni
+
+- GitHub repository link
+- `VITE_SUPABASE_URL`
+- `VITE_SUPABASE_ANON_KEY`
+- deployolt weboldal URL-je
+- rewrite szabály, ha nem Netlify-t használtok
+
+9. Mit nem szabad átadni
+
+- `SUPABASE_SERVICE_ROLE_KEY`
+- egyéb titkos kulcsok
+- személyes admin belépési adatok
+
+10. Rövid üzenet ügyfélnek
+
+```text
+A projekt átadható GitHubon vagy kész buildként is. A futtatáshoz npm install és npm run build szükséges, a kész weboldal a dist mappában van. A működéshez szükség van a Supabase URL-re és az anon kulcsra is. Ha nem Netlify-t használtok, akkor egy SPA rewrite szabályt is be kell állítani, hogy a belső oldalak közvetlen megnyitásnál is működjenek.
+```
+
+11. Kitöltendő adatok az átadáshoz
+
+```text
+GitHub repository URL: https://github.com/szekeresmartin/arasz-squash
+VITE_SUPABASE_URL=https://fnikgmsyooyxhfvvfjeh.supabase.co/
+VITE_SUPABASE_ANON_KEY=sb_publishable_bJyqBlK7fk-NbCf4IWlMqQ_yZau2sdn
+```

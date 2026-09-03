@@ -4,7 +4,7 @@ import { Trophy, Calendar, Users, FileText, ArrowLeft, Star, MapPin, Eye, CheckC
 import { calculateStandings } from '../data';
 import SubmitResult from './SubmitResult';
 import { getPublicLeagueDataCache, loadPublicLeagueData, type PublicLeagueData } from '../lib/public-leagues';
-import { getMatchDisplayPlayerIds } from '../lib/match-order';
+import { getMatchDisplayPlayerIds, formatMatchScoreLabel } from '../lib/match-order';
 import type { SubmitMatchResultOutcome } from '../lib/result-submissions';
 
 interface PublicLeaguesProps {
@@ -16,6 +16,7 @@ interface PublicLeaguesProps {
       player1Sets: number;
       player2Sets: number;
       sets: Array<{ player1: number; player2: number }>;
+      isWalkover?: boolean;
     };
     submitterName: string;
     comment?: string;
@@ -565,6 +566,7 @@ export default function PublicLeagues({
                   <div className="divide-y divide-gray-100">
                     {roundMatches.map((match) => {
                       const isApproved = match.status === 'Jóváhagyva';
+                      const isPendingApproval = match.status === 'Beküldve';
                       const isPlanned = match.status === 'Tervezett';
                       const score = match.submittedScore;
                       const [displayPlayer1Id, displayPlayer2Id] = getMatchDisplayPlayerIds(match);
@@ -579,9 +581,11 @@ export default function PublicLeagues({
                               <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-mono font-bold uppercase tracking-wider ${
                                 isApproved
                                   ? 'bg-emerald-50 text-emerald-700 border border-emerald-100'
-                                  : 'bg-slate-100 text-slate-600 border border-slate-200'
+                                  : isPendingApproval
+                                    ? 'bg-amber-50 text-amber-700 border border-amber-100'
+                                    : 'bg-slate-100 text-slate-600 border border-slate-200'
                               }`}>
-                                {isApproved ? 'Jóváhagyva' : 'Tervezett'}
+                                {isApproved ? 'Jóváhagyva' : isPendingApproval ? 'Jóváhagyásra vár' : 'Tervezett'}
                               </span>
                               
                               {match.round > 0 && (
@@ -638,8 +642,19 @@ export default function PublicLeagues({
                                 )}
                                 {/* Final Score */}
                                 <div className="bg-brand-red text-white text-lg font-mono font-bold px-4 py-2 rounded-xl h-10 w-16 flex items-center justify-center">
-                                  {score.player1Sets}:{score.player2Sets}
+                                  {formatMatchScoreLabel(score)}
                                 </div>
+                              </div>
+                            ) : isPendingApproval ? (
+                              <div className="flex items-center gap-3 w-full justify-between">
+                                <span className="text-[11px] font-mono text-amber-700 bg-amber-50 border border-amber-100 px-2.5 py-1 rounded-md">
+                                  Beküldve, jóváhagyásra vár
+                                </span>
+                                {score && (
+                                  <div className="bg-gray-100 text-gray-600 text-base font-mono font-bold px-4 py-2 rounded-xl h-10 w-16 flex items-center justify-center">
+                                    {formatMatchScoreLabel(score)}
+                                  </div>
+                                )}
                               </div>
                             ) : (
                               <div className="flex flex-col items-end gap-1">
@@ -713,8 +728,17 @@ export default function PublicLeagues({
                       </div>
 
                       <div className="flex items-center gap-4 w-full sm:w-auto justify-between sm:justify-end border-t sm:border-t-0 pt-2 sm:pt-0 border-gray-150">
+                        {result.kind === 'walkover' && (
+                          <span className="text-[10px] font-mono text-amber-700 bg-amber-50 border border-amber-100 px-2 py-1 rounded-md uppercase tracking-wider">
+                            Nem lejátszott
+                          </span>
+                        )}
                         <div className="bg-gray-100 border text-gray-800 text-sm font-mono font-bold px-3.5 py-1.5 rounded-lg">
-                          {result.normalizedSetsWon} : {result.normalizedSetsLost}
+                          {formatMatchScoreLabel({
+                            player1Sets: result.normalizedSetsWon,
+                            player2Sets: result.normalizedSetsLost,
+                            isWalkover: result.kind === 'walkover',
+                          })}
                         </div>
                       </div>
                     </div>

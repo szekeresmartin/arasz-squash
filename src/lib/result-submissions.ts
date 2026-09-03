@@ -12,6 +12,7 @@ export type SubmitMatchResultInput = {
   comment?: string;
   submittedPlayer1Id?: string;
   submittedPlayer2Id?: string;
+  isWalkover?: boolean;
 };
 
 export type ResetMatchSubmissionInput = {
@@ -25,6 +26,7 @@ export type SubmitCustomMatchResultInput = {
   finalScore: MatchScore;
   submitterName: string;
   comment?: string;
+  isWalkover?: boolean;
 };
 
 export type ApproveMatchResultInput = {
@@ -32,6 +34,7 @@ export type ApproveMatchResultInput = {
   finalScore: {
     player1Sets: number;
     player2Sets: number;
+    isWalkover?: boolean;
   };
 };
 
@@ -135,6 +138,7 @@ export async function submitMatchResultToSupabase(input: SubmitMatchResultInput)
     p_comment: input.comment ?? null,
     p_submitted_player1_id: input.submittedPlayer1Id ?? null,
     p_submitted_player2_id: input.submittedPlayer2Id ?? null,
+    p_is_walkover: input.isWalkover ?? false,
   });
 }
 
@@ -147,6 +151,7 @@ export async function submitCustomMatchResultToSupabase(input: SubmitCustomMatch
     p_submitted_score_away: input.finalScore.player2Sets,
     p_submitter_name: input.submitterName,
     p_comment: input.comment ?? null,
+    p_is_walkover: input.isWalkover ?? false,
   });
 }
 
@@ -161,6 +166,7 @@ export async function approveMatchResultOnSupabase(input: ApproveMatchResultInpu
     p_match_id: input.matchId,
     p_final_score_home: input.finalScore.player1Sets,
     p_final_score_away: input.finalScore.player2Sets,
+    p_is_walkover: input.finalScore.isWalkover ?? null,
   });
 }
 

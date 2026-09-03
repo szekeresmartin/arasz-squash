@@ -270,11 +270,12 @@ export async function deactivatePlayer(accessToken: string, playerId: string): P
 export async function updateSubmittedScore(
   accessToken: string,
   matchId: string,
-  score: { player1Sets: number; player2Sets: number },
+  score: { player1Sets: number; player2Sets: number; isWalkover?: boolean },
 ): Promise<void> {
   await adminRequest(accessToken, `matches?id=eq.${encodeURIComponent(matchId)}`, 'PATCH', {
     submitted_score_home: score.player1Sets,
     submitted_score_away: score.player2Sets,
+    submitted_is_walkover: score.isWalkover ?? false,
   });
 }
 

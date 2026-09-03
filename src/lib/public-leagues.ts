@@ -39,6 +39,7 @@ type SupabaseMatchRow = {
   submission_type: 'planned' | 'custom' | null;
   submitted_score_home: number | null;
   submitted_score_away: number | null;
+  submitted_is_walkover?: boolean | null;
   submitted_at: string | null;
   approved_at: string | null;
   submitted_by?: string | null;
@@ -167,12 +168,14 @@ function mapMatchRow(row: SupabaseMatchRow, approvedResultByMatchId: Map<string,
         player1Sets: approvedResult.normalized_sets_won,
         player2Sets: approvedResult.normalized_sets_lost,
         sets: [],
+        isWalkover: approvedResult.kind === 'walkover',
       }
     : row.submitted_score_home != null && row.submitted_score_away != null
       ? {
           player1Sets: row.submitted_score_home,
           player2Sets: row.submitted_score_away,
           sets: [],
+          isWalkover: row.submitted_is_walkover ?? false,
         }
       : undefined;
 
@@ -330,7 +333,7 @@ async function fetchPublicLeagueDataFromSupabase(): Promise<PublicLeagueData> {
 
 async function fetchPublicMatchesRows(): Promise<SupabaseMatchRow[]> {
   const basePath = 'public_matches?select=id,league_id,player1_id,player2_id,round_number,source_cell,reverse_source_cell,status,submission_type,submitted_score_home,submitted_score_away,submitted_at,approved_at&order=league_id.asc,round_number.asc,id.asc';
-  const extendedPath = 'public_matches?select=id,league_id,player1_id,player2_id,submitted_player1_id,submitted_player2_id,round_number,source_cell,reverse_source_cell,status,submission_type,submitted_score_home,submitted_score_away,submitted_at,approved_at,submitted_by,submitter_name,submitter_contact,comment,approved_by,match_date,court&order=league_id.asc,round_number.asc,id.asc';
+  const extendedPath = 'public_matches?select=id,league_id,player1_id,player2_id,submitted_player1_id,submitted_player2_id,round_number,source_cell,reverse_source_cell,status,submission_type,submitted_score_home,submitted_score_away,submitted_is_walkover,submitted_at,approved_at,submitted_by,submitter_name,submitter_contact,comment,approved_by,match_date,court&order=league_id.asc,round_number.asc,id.asc';
 
   try {
     return await fetchSupabaseRows<SupabaseMatchRow>(extendedPath);

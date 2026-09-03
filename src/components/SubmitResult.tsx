@@ -23,7 +23,8 @@ interface SubmitResultProps {
   preselectedLeagueId?: string;
 }
 
-const FINAL_SCORE_OPTIONS = ['5:0', '4:1', '3:2', '2:3', '1:4', '0:5'] as const;
+const FINAL_SCORE_OPTIONS = ['5:0', '4:1', '3:2', '2:3', '1:4', '0:5', '5:-', '-:5'] as const;
+const WALKOVER_SCORES = new Set(['5:-', '-:5']);
 
 export default function SubmitResult({ players, leagues, matches, onSubmitResult, setView, preselectedLeagueId }: SubmitResultProps) {
   const [selectedLeagueId, setSelectedLeagueId] = useState<string>(preselectedLeagueId || '');
@@ -67,14 +68,14 @@ export default function SubmitResult({ players, leagues, matches, onSubmitResult
 
   const getScoreParts = (score: string) => {
     const [player1SetsRaw, player2SetsRaw] = score.split(':');
-    const player1Sets = Number(player1SetsRaw);
-    const player2Sets = Number(player2SetsRaw);
+    const player1Sets = player1SetsRaw === '-' ? 0 : Number(player1SetsRaw);
+    const player2Sets = player2SetsRaw === '-' ? 0 : Number(player2SetsRaw);
 
     if (Number.isNaN(player1Sets) || Number.isNaN(player2Sets)) {
       return null;
     }
 
-    return { player1Sets, player2Sets };
+    return { player1Sets, player2Sets, isWalkover: WALKOVER_SCORES.has(score) };
   };
 
   const getParsedScore = () => {
@@ -151,6 +152,7 @@ export default function SubmitResult({ players, leagues, matches, onSubmitResult
           player1Sets: parsedScore.player1Sets,
           player2Sets: parsedScore.player2Sets,
           sets: [],
+          isWalkover: parsedScore.isWalkover,
         },
         submitterName: submitterName.trim(),
         comment: comment.trim() || undefined,
@@ -391,6 +393,11 @@ export default function SubmitResult({ players, leagues, matches, onSubmitResult
                               return score;
                             }
 
+                            const winnerLabel = parts.player1Sets > parts.player2Sets ? selectedPlayer1Name : selectedPlayer2Name;
+                            if (parts.isWalkover) {
+                              return `${winnerLabel} győz, a mérkőzés nem lett lejátszva (${score})`;
+                            }
+
                             return `${selectedPlayer1Name} ${parts.player1Sets} - ${parts.player2Sets} ${selectedPlayer2Name}`;
                           })()}
                         </option>
@@ -400,23 +407,30 @@ export default function SubmitResult({ players, leagues, matches, onSubmitResult
                     <div className="rounded-2xl border border-brand-red/20 bg-brand-red/5 px-4 py-4">
                       <p className="text-[10px] font-mono uppercase text-brand-red tracking-wider">Kiválasztott eredmény</p>
                       {selectedScoreParts ? (
-                        <div className="mt-3 grid grid-cols-1 gap-3">
-                          <div className="flex items-center justify-between gap-3 rounded-xl bg-white border border-brand-red/10 px-4 py-3">
-                            <div>
-                              <p className="text-xs font-mono uppercase text-gray-400">1. játékos</p>
-                              <p className="font-semibold text-gray-900">{selectedPlayer1Name}</p>
+                        <div className="mt-3 space-y-3">
+                          {selectedScoreParts.isWalkover && (
+                            <p className="text-xs text-brand-red bg-white border border-brand-red/10 rounded-xl px-4 py-2.5">
+                              A mérkőzés nem lett lejátszva: a győztes megkapja az 5 pontot, az ellenfél nem kap pontot.
+                            </p>
+                          )}
+                          <div className="grid grid-cols-1 gap-3">
+                            <div className="flex items-center justify-between gap-3 rounded-xl bg-white border border-brand-red/10 px-4 py-3">
+                              <div>
+                                <p className="text-xs font-mono uppercase text-gray-400">1. játékos</p>
+                                <p className="font-semibold text-gray-900">{selectedPlayer1Name}</p>
+                              </div>
+                              <div className="text-lg font-display font-extrabold text-brand-red">
+                                {selectedScoreParts.isWalkover && selectedScoreParts.player1Sets === 0 ? '-' : selectedScoreParts.player1Sets}
+                              </div>
                             </div>
-                            <div className="text-lg font-display font-extrabold text-brand-red">
-                              {selectedScoreParts.player1Sets}
-                            </div>
-                          </div>
-                          <div className="flex items-center justify-between gap-3 rounded-xl bg-white border border-brand-red/10 px-4 py-3">
-                            <div>
-                              <p className="text-xs font-mono uppercase text-gray-400">2. játékos</p>
-                              <p className="font-semibold text-gray-900">{selectedPlayer2Name}</p>
-                            </div>
-                            <div className="text-lg font-display font-extrabold text-brand-red">
-                              {selectedScoreParts.player2Sets}
+                            <div className="flex items-center justify-between gap-3 rounded-xl bg-white border border-brand-red/10 px-4 py-3">
+                              <div>
+                                <p className="text-xs font-mono uppercase text-gray-400">2. játékos</p>
+                                <p className="font-semibold text-gray-900">{selectedPlayer2Name}</p>
+                              </div>
+                              <div className="text-lg font-display font-extrabold text-brand-red">
+                                {selectedScoreParts.isWalkover && selectedScoreParts.player2Sets === 0 ? '-' : selectedScoreParts.player2Sets}
+                              </div>
                             </div>
                           </div>
                         </div>

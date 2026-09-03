@@ -294,6 +294,7 @@ export default function App() {
           comment: payload.comment,
           submittedPlayer1Id: payload.player1Id,
           submittedPlayer2Id: payload.player2Id,
+          isWalkover: payload.finalScore.isWalkover,
         });
       } else {
         await submitCustomMatchResultToSupabase({
@@ -303,6 +304,7 @@ export default function App() {
           finalScore: payload.finalScore,
           submitterName: payload.submitterName,
           comment: payload.comment,
+          isWalkover: payload.finalScore.isWalkover,
         });
       }
     } catch (error) {

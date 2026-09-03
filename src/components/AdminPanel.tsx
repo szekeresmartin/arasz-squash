@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Player, League, Match, Sponsor, MatchScore } from '../types';
-import { getMatchDisplayPlayerIds } from '../lib/match-order';
+import { getMatchDisplayPlayerIds, formatMatchScoreLabel } from '../lib/match-order';
 import { 
   Trophy, Users, Calendar, CheckCircle2, XCircle, Edit3, Save, Plus, 
   Trash2, Upload, FileText, AlertTriangle, ShieldCheck, Landmark, 
@@ -1003,6 +1003,7 @@ export default function AdminPanel({
   const [editingSubId, setEditingSubId] = useState<string | null>(null);
   const [editP1Sets, setEditP1Sets] = useState<number>(3);
   const [editP2Sets, setEditP2Sets] = useState<number>(0);
+  const [editIsWalkover, setEditIsWalkover] = useState<boolean>(false);
 
   const handleStartEditSubmission = (match: Match) => {
     setEditingSubId(match.id);
@@ -1010,6 +1011,7 @@ export default function AdminPanel({
     if (score) {
       setEditP1Sets(score.player1Sets);
       setEditP2Sets(score.player2Sets);
+      setEditIsWalkover(Boolean(score.isWalkover));
     }
   };
 
@@ -1022,7 +1024,8 @@ export default function AdminPanel({
     return {
       player1Sets: editP1Sets,
       player2Sets: editP2Sets,
-      sets: []
+      sets: [],
+      isWalkover: editIsWalkover,
     };
   };
 
@@ -1111,6 +1114,15 @@ export default function AdminPanel({
                           <p className="text-xs text-gray-500">
                             A szerkesztésnél csak az összesített szettek számát tartjuk meg. Szettenkénti pontokat nem rögzítünk.
                           </p>
+                          <label className="flex items-center gap-2 text-xs font-semibold text-gray-700 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={editIsWalkover}
+                              onChange={(e) => setEditIsWalkover(e.target.checked)}
+                              className="cursor-pointer"
+                            />
+                            Nem lejátszott mérkőzés (a győztes kapja az 5 pontot, az ellenfél nem kap pontot)
+                          </label>
                         </div>
 
                         <div className="flex justify-end gap-2 pt-2">
@@ -1134,11 +1146,17 @@ export default function AdminPanel({
                               <p className="text-base font-bold text-gray-900">{getPlayerName(displayPlayer2Id)}</p>
                             </div>
                             <div className="bg-brand-red text-white text-lg font-mono font-black py-2 px-4 rounded-xl">
-                              {score ? `${score.player1Sets} : ${score.player2Sets}` : '?:?'}
+                              {score ? formatMatchScoreLabel(score) : '?:?'}
                             </div>
                           </div>
 
-                          {score && (
+                          {score?.isWalkover && (
+                            <p className="text-xs font-semibold text-amber-700 bg-amber-50 border border-amber-100 rounded-lg px-3 py-1.5 inline-block">
+                              Nem lejátszott mérkőzés — a győztes kapja az 5 pontot
+                            </p>
+                          )}
+
+                          {score && !score.isWalkover && (
                             <div className="flex gap-1.5 pt-1">
                               {score.sets.map((set, idx) => (
                                 <div key={idx} className="bg-gray-50 border text-[11px] font-mono h-8 w-11 flex flex-col justify-center items-center rounded-sm">
@@ -1219,9 +1237,14 @@ export default function AdminPanel({
                             <p className="text-base font-bold text-gray-900">{getPlayerName(displayPlayer2Id)}</p>
                           </div>
                           <div className="bg-brand-red text-white text-lg font-mono font-black py-2 px-4 rounded-xl">
-                            {score ? `${score.player1Sets} : ${score.player2Sets}` : '?:?'}
+                            {score ? formatMatchScoreLabel(score) : '?:?'}
                           </div>
                         </div>
+                        {score?.isWalkover && (
+                          <p className="text-xs font-semibold text-amber-700 bg-amber-50 border border-amber-100 rounded-lg px-3 py-1.5 inline-block mt-2">
+                            Nem lejátszott mérkőzés — a győztes kapta az 5 pontot
+                          </p>
+                        )}
                         <div className="border-t pt-3 mt-3 text-xs text-gray-500 grid grid-cols-1 sm:grid-cols-2 gap-2">
                           <p>
                             <span className="font-semibold text-gray-600">Beküldő:</span> {match.submitterName || 'Ismeretlen'}

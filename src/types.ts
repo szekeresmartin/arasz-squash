@@ -23,6 +23,7 @@ export interface MatchScore {
   player1Sets: number;
   player2Sets: number;
   sets: SetScore[];
+  isWalkover?: boolean;
 }
 
 export interface Match {
