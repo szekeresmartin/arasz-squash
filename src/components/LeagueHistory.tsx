@@ -171,7 +171,7 @@ export default function LeagueHistory() {
           <div className="mb-4 flex items-center justify-between gap-3">
             <h3 className="text-lg font-bold text-slate-950">{selectedSeasonLabel}</h3>
             <div className="hidden sm:flex items-center gap-2 text-sm text-slate-500">
-              {HISTORY_LEAGUES.length} liga
+              {selectedRows.length} liga
             </div>
           </div>
           <LeagueTable rows={selectedRows} seasonLabel={selectedSeasonLabel} />

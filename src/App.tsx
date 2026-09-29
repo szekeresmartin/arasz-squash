@@ -2,7 +2,6 @@ import React, { Suspense, lazy, useEffect, useState } from 'react';
 import Header from './components/Header';
 import Footer from './components/Footer';
 import PublicHome from './components/PublicHome';
-import PublicLeagues from './components/PublicLeagues';
 import SponsorBar from './components/SponsorBar';
 import { Player, League, Match, MatchScore, Sponsor } from './types';
 import {
@@ -44,11 +43,13 @@ import {
 } from './lib/routing';
 
 const Rules = lazy(() => import('./components/Rules'));
+const PublicLeagues = lazy(() => import('./components/PublicLeagues'));
 const LeagueHistory = lazy(() => import('./components/LeagueHistory'));
 const AdminPanel = lazy(() => import('./components/AdminPanel'));
 const AdminLogin = lazy(() => import('./components/AdminLogin'));
 
 const EMPTY_PUBLIC_DATA: PublicLeagueData = {
+  seasons: [],
   leagues: [],
   players: [],
   matches: [],
@@ -65,11 +66,12 @@ export default function App() {
   );
   const { leagues, players, matches, results, sponsors } = publicData;
 
-  const [currentView, setCurrentView] = useState<AppView>('home');
-  const [selectedLeagueId, setSelectedLeagueId] = useState<string | null>(null);
-  const [selectedSubTab, setSelectedSubTab] = useState<string>('tabella');
+  const [initialRoute] = useState(() => resolveViewFromPath(window.location.pathname, window.location.search));
+  const [currentView, setCurrentView] = useState<AppView>(initialRoute.view);
+  const [selectedLeagueId, setSelectedLeagueId] = useState<string | null>(initialRoute.selectedLeagueId);
+  const [selectedSubTab, setSelectedSubTab] = useState<string>(initialRoute.selectedSubTab);
   const [dataStatus, setDataStatus] = useState<'loading' | 'ready' | 'error'>(
-    () => (getPublicLeagueDataCache() ?? readPublicLeagueDataSnapshot() ? 'ready' : 'loading'),
+    () => (publicData.leagues.length > 0 ? 'ready' : 'loading'),
   );
   const [adminActionError, setAdminActionError] = useState<string | null>(null);
   const [publicLeagueDataRevision, setPublicLeagueDataRevision] = useState(0);
@@ -190,6 +192,7 @@ export default function App() {
       refreshPublicLeagueData();
     } catch (error) {
       setAdminActionError(`Játékos hozzáadása sikertelen: ${classifyAdminDataError(error).message}`);
+      throw error;
     }
   };
 
@@ -223,6 +226,7 @@ export default function App() {
       refreshPublicLeagueData();
     } catch (error) {
       setAdminActionError(`Liga létrehozása sikertelen: ${classifyAdminDataError(error).message}`);
+      throw error;
     }
   };
 
@@ -256,6 +260,7 @@ export default function App() {
       refreshPublicLeagueData();
     } catch (error) {
       setAdminActionError(`Sorsolás mentése sikertelen: ${classifyAdminDataError(error).message}`);
+      throw error;
     }
   };
 
@@ -278,6 +283,9 @@ export default function App() {
     submitterName: string;
     comment?: string;
   }): Promise<SubmitMatchResultOutcome> => {
+    if (!leagues.find(league => league.id === payload.leagueId)?.isActive) {
+      throw new Error('A lezárult bajnokságba már nem küldhető eredmény.');
+    }
     const existingPlannedMatch = matches.find(match => {
       const sameLeague = match.leagueId === payload.leagueId;
       const sameOrder = match.player1Id === payload.player1Id && match.player2Id === payload.player2Id;
@@ -430,6 +438,7 @@ export default function App() {
 
         {currentView === 'home' && (
           <PublicHome
+            seasons={publicData.seasons}
             players={players}
             leagues={leagues}
             matches={matches}
@@ -440,13 +449,17 @@ export default function App() {
         )}
 
         {currentView === 'leagues' && (
+          <Suspense fallback={<div className="rounded-2xl bg-white px-6 py-10 text-sm text-gray-500">Bajnokság betöltése...</div>}>
           <PublicLeagues
+            publicData={publicData}
+            dataStatus={dataStatus}
+            onRetry={refreshPublicLeagueData}
             onSubmitResult={handleSubmitResult}
             setView={handleSetView}
             selectedLeagueId={selectedLeagueId}
             initialSubTab={selectedSubTab}
-            publicLeagueDataRevision={publicLeagueDataRevision}
           />
+          </Suspense>
         )}
 
         {currentView === 'rules' && (

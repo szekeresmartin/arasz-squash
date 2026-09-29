@@ -1,4 +1,4 @@
-import { getLeagueBySlug, getLeagueSlug } from '../data';
+import { getLeagueBySlug, getLeagueSlug } from './league-routes';
 
 export type AppView = 'home' | 'leagues' | 'rules' | 'history' | 'admin';
 
@@ -57,9 +57,11 @@ export function resolveViewFromPath(path: string, search: string): {
   if (path.startsWith('/bajnoksag/')) {
     const slug = path.split('/').filter(Boolean)[1];
     const leagueMeta = slug ? getLeagueBySlug(slug) : undefined;
+    let decodedId = slug ?? null;
+    try { decodedId = slug ? decodeURIComponent(slug) : null; } catch { /* Invalid URL encoding. */ }
     return {
       view: 'leagues',
-      selectedLeagueId: leagueMeta?.id ?? null,
+      selectedLeagueId: leagueMeta?.id ?? decodedId,
       selectedSubTab: tab,
     };
   }

@@ -30,6 +30,7 @@ export const HISTORY_SEASONS = [
   '12. liga (36 induló)',
   '13. liga (30 induló)',
   '14. liga (40 induló)',
+  '15. liga (41 induló)',
 ] as const;
 
 export const HISTORY_LEAGUES: HistoryLeague[] = [
@@ -40,15 +41,15 @@ export const HISTORY_LEAGUES: HistoryLeague[] = [
     placements: [
       {
         label: '1. hely',
-        values: ['Nagy Ferenc', 'Tóth Zoltán', 'Tóth Zoltán', 'Polgár István', 'Tóth Zoltán', 'Tóth Zoltán', 'Tóth Zoltán', 'Tóth Zoltán', 'Tóth Zoltán', 'Weisz György', 'Polgár István', 'Tóth Zoltán', 'Polgár István', 'Marton Zoltán'],
+        values: ['Nagy Ferenc', 'Tóth Zoltán', 'Tóth Zoltán', 'Polgár István', 'Tóth Zoltán', 'Tóth Zoltán', 'Tóth Zoltán', 'Tóth Zoltán', 'Tóth Zoltán', 'Weisz György', 'Polgár István', 'Tóth Zoltán', 'Polgár István', 'Marton Zoltán', "Weisz György"],
       },
       {
         label: '2. hely',
-        values: ['Tóth Zoltán', 'Polgár István', 'Polgár István', 'Sákovics Péter', 'Sákovics Péter', 'Weisz György', 'Polgár István', 'Weisz György', 'Weisz György', 'Tóth Zoltán', 'Weisz György', 'Polgár István', 'Tóth Zoltán', 'Tóth Zoltán'],
+        values: ['Tóth Zoltán', 'Polgár István', 'Polgár István', 'Sákovics Péter', 'Sákovics Péter', 'Weisz György', 'Polgár István', 'Weisz György', 'Weisz György', 'Tóth Zoltán', 'Weisz György', 'Polgár István', 'Tóth Zoltán', 'Tóth Zoltán', "Tóth Zoltán"],
       },
       {
         label: '3. hely',
-        values: ['Sákovics Péter', 'Weisz György', 'Nagy Ferenc', 'Tóth Zoltán', 'Polgár István', 'Polgár István', 'Sákovics Péter', 'Sákovics Péter', 'Sákovics Péter', 'Sákovics Péter', 'Tóth Zoltán', 'Weisz György', 'Weisz György', 'Polgár István'],
+        values: ['Sákovics Péter', 'Weisz György', 'Nagy Ferenc', 'Tóth Zoltán', 'Polgár István', 'Polgár István', 'Sákovics Péter', 'Sákovics Péter', 'Sákovics Péter', 'Sákovics Péter', 'Tóth Zoltán', 'Weisz György', 'Weisz György', 'Polgár István', "Polgár István"],
       },
     ],
   },
@@ -59,11 +60,11 @@ export const HISTORY_LEAGUES: HistoryLeague[] = [
     placements: [
       {
         label: '1. hely',
-        values: ['Nagy Tamás', 'Marton Zoltán', 'Hajdu Péter', 'Nagy Tamás', 'Hajdu Péter', 'Pilhoffer Béla', 'Antal Péter', 'Hajdú Péter', 'Pék Róbert', 'Dombay Miklós', 'Hajdu Péter', 'Nagy Ferenc', 'Sákovics Péter', 'Pék Róbert'],
+        values: ['Nagy Tamás', 'Marton Zoltán', 'Hajdu Péter', 'Nagy Tamás', 'Hajdu Péter', 'Pilhoffer Béla', 'Antal Péter', 'Hajdú Péter', 'Pék Róbert', 'Dombay Miklós', 'Hajdu Péter', 'Nagy Ferenc', 'Sákovics Péter', 'Pék Róbert', "Sákovics Péter"],
       },
       {
         label: '2. hely',
-        values: ['Pék Róbert', 'Kovács Gábor', 'Tóth István', 'Marton Zoltán', 'Pék Róbert', 'Kovács Gábor', 'Tóth István', 'Dombay Miklós', 'Marton Zoltán', 'Marton Zoltán', 'Nagy Ferenc', 'Markó Zoltán', 'Tóth István', 'Kovács Gábor'],
+        values: ['Pék Róbert', 'Kovács Gábor', 'Tóth István', 'Marton Zoltán', 'Pék Róbert', 'Kovács Gábor', 'Tóth István', 'Dombay Miklós', 'Marton Zoltán', 'Marton Zoltán', 'Nagy Ferenc', 'Markó Zoltán', 'Tóth István', 'Kovács Gábor', "Czupor András"],
       },
     ],
   },
@@ -74,11 +75,11 @@ export const HISTORY_LEAGUES: HistoryLeague[] = [
     placements: [
       {
         label: '1. hely',
-        values: ['Pozsár András', 'Mészáros István', 'Pozsár András', 'Bilics László', 'Antal Péter', 'Kiss Roland', 'Mészáros István', 'Kovács László', 'Kovács Gábor', 'Bilics László', 'Kovács Gábor', 'Tóth István', 'Antal Péter', 'Czupor András'],
+        values: ['Pozsár András', 'Mészáros István', 'Pozsár András', 'Bilics László', 'Antal Péter', 'Kiss Roland', 'Mészáros István', 'Kovács László', 'Kovács Gábor', 'Bilics László', 'Kovács Gábor', 'Tóth István', 'Antal Péter', 'Czupor András', "Székely Árpi"],
       },
       {
         label: '2. hely',
-        values: ['Markó Zoltán', 'Csirke Balázs', 'Sebesi Patrik', 'Mészáros István', 'Bikali Balázs', 'Selmeczy Gyula', 'Bikali Balázs', 'Markó Zoltán', 'Bilics László', 'Kulcsár Sándor', 'Markó Zoltán', 'Bikali Balázs', 'Kovács László', 'Varga Lorena'],
+        values: ['Markó Zoltán', 'Csirke Balázs', 'Sebesi Patrik', 'Mészáros István', 'Bikali Balázs', 'Selmeczy Gyula', 'Bikali Balázs', 'Markó Zoltán', 'Bilics László', 'Kulcsár Sándor', 'Markó Zoltán', 'Bikali Balázs', 'Kovács László', 'Varga Lorena', "Börzsönyi Balázs"],
       },
     ],
   },
@@ -89,11 +90,11 @@ export const HISTORY_LEAGUES: HistoryLeague[] = [
     placements: [
       {
         label: '1. hely',
-        values: ['Mészáros István', 'Bognár Barna', 'Cseh Olivér', 'Antal Péter', 'Nagy Zoltán', 'dr. Tóth Ádám', 'Kovács László', 'Székely Árpád', 'Bikali Balázs', 'dr. Tóth Ádám', 'Kovács László', 'Antal Péter', 'Czupos András', 'Fekete Tamás'],
+        values: ['Mészáros István', 'Bognár Barna', 'Cseh Olivér', 'Antal Péter', 'Nagy Zoltán', 'dr. Tóth Ádám', 'Kovács László', 'Székely Árpád', 'Bikali Balázs', 'dr. Tóth Ádám', 'Kovács László', 'Antal Péter', 'Czupos András', 'Fekete Tamás', "Zsoldos Tamás"],
       },
       {
         label: '2. hely',
-        values: ['Sebesi Patrik', 'Bartus Péter', 'Szőke Tibor', 'Bikali Balázs', 'Bíró Zoltán', 'Börzsönyi Balázs', 'Dobai László', 'Bíró Zoltán', 'dr. Tóth Ádám', 'Varga Lorena', 'Varga Lorena', 'Székely Árpád', 'Börzsönyi Balázs', 'Varga Tamás'],
+        values: ['Sebesi Patrik', 'Bartus Péter', 'Szőke Tibor', 'Bikali Balázs', 'Bíró Zoltán', 'Börzsönyi Balázs', 'Dobai László', 'Bíró Zoltán', 'dr. Tóth Ádám', 'Varga Lorena', 'Varga Lorena', 'Székely Árpád', 'Börzsönyi Balázs', 'Varga Tamás', "Bankits Csaba"],
       },
     ],
   },
@@ -104,11 +105,11 @@ export const HISTORY_LEAGUES: HistoryLeague[] = [
     placements: [
       {
         label: '1. hely',
-        values: [null, null, null, 'Nagy Zoltán', 'Börzsönyi Balázs', 'Dobai László', 'Simon Ádám', null, 'Bankits Csaba', 'Tóth Bálint', 'Székely Árpád', 'Börzsönyi Balázs', 'Fekete Tamás', 'Lukács Dániel'],
+        values: [null, null, null, 'Nagy Zoltán', 'Börzsönyi Balázs', 'Dobai László', 'Simon Ádám', null, 'Bankits Csaba', 'Tóth Bálint', 'Székely Árpád', 'Börzsönyi Balázs', 'Fekete Tamás', 'Lukács Dániel', "Németh Balázs"],
       },
       {
         label: '2. hely',
-        values: [null, null, null, 'Fekete Tamás', 'Varga Tamás', 'Kovács László', 'Makszin Miklós', null, 'Cseh Olivér', 'Cseh Olivr', 'Khmet Alex', 'Czupor András', 'Makszin Miklós', 'Molnár Milán'],
+        values: [null, null, null, 'Fekete Tamás', 'Varga Tamás', 'Kovács László', 'Makszin Miklós', null, 'Cseh Olivér', 'Cseh Olivr', 'Khmet Alex', 'Czupor András', 'Makszin Miklós', 'Molnár Milán', "Szerdahelyi Dani"],
       },
     ],
   },
@@ -119,11 +120,11 @@ export const HISTORY_LEAGUES: HistoryLeague[] = [
     placements: [
       {
         label: '1. hely',
-        values: [null, null, null, null, null, null, null, null, 'Székely Árpád', 'Bartus Péter', 'Varga Tamás', 'Hatos Balázs', null, null],
+        values: [null, null, null, null, null, null, null, null, 'Székely Árpád', 'Bartus Péter', 'Varga Tamás', 'Hatos Balázs', null, null, null],
       },
       {
         label: '2. hely',
-        values: [null, null, null, null, null, null, null, null, 'Simon Ádám', 'Makszin Miklós', 'Hatos Balázs', 'Fekete Tamás', null, null],
+        values: [null, null, null, null, null, null, null, null, 'Simon Ádám', 'Makszin Miklós', 'Hatos Balázs', 'Fekete Tamás', null, null, null],
       },
     ],
   },
@@ -134,11 +135,11 @@ export const HISTORY_LEAGUES: HistoryLeague[] = [
     placements: [
       {
         label: '1. hely',
-        values: [null, null, null, null, null, null, null, null, 'Makszin Miklós', 'Varga Tamás', null, null, null, null],
+        values: [null, null, null, null, null, null, null, null, 'Makszin Miklós', 'Varga Tamás', null, null, null, null, null],
       },
       {
         label: '2. hely',
-        values: [null, null, null, null, null, null, null, null, 'Orosz Tamás', 'Hatos Balázs', null, null, null, null],
+        values: [null, null, null, null, null, null, null, null, 'Orosz Tamás', 'Hatos Balázs', null, null, null, null, null],
       },
     ],
   },

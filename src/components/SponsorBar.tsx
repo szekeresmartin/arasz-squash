@@ -1,6 +1,6 @@
 import React from 'react';
 import { Sponsor } from '../types';
-import { DEFAULT_SPONSORS } from '../data';
+import { DEFAULT_SPONSORS } from '../lib/sponsors';
 
 interface SponsorBarProps {
   sponsors: Sponsor[];

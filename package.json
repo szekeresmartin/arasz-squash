@@ -9,11 +9,12 @@
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
-    "smoke": "node --import tsx scripts/smoke.ts",
+    "smoke": "node --import tsx scripts/smoke.ts && node --import tsx scripts/regression.ts",
     "test": "npm run lint && npm run build && npm run smoke",
     "import:excel": "node scripts/import-excel.ts",
     "import:curated-viber": "node scripts/import-curated-viber-results.ts",
-    "seed:normalized": "tsx scripts/seed-normalized-data.ts"
+    "seed:normalized": "tsx scripts/seed-normalized-data.ts",
+    "season:16": "node --import tsx scripts/prepare-season-16.ts"
   },
   "dependencies": {
     "lucide-react": "^0.546.0",

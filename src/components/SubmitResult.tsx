@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { AlertCircle, CheckCircle2, Info, Send } from 'lucide-react';
 import { League, Match, MatchScore, Player } from '../types';
-import { getLeagueClassLabel } from '../data';
+import { getLeagueClassLabel } from '../lib/league-routes';
 import {
   getLivePairMatchStatus,
   type SubmitMatchResultOutcome,
@@ -89,7 +89,7 @@ export default function SubmitResult({ players, leagues, matches, onSubmitResult
     setErrorMsg(null);
     setSubmissionWarning(null);
 
-    if (!selectedLeagueId) {
+    if (!selectedLeagueId || !activeLeague?.isActive) {
       setErrorMsg('Kérjük, válaszd ki a bajnokságot!');
       return;
     }
@@ -295,7 +295,7 @@ export default function SubmitResult({ players, leagues, matches, onSubmitResult
               id="input-select-league"
             >
               <option value="">-- Kérjük, válassz ligát --</option>
-              {leagues.map((l) => (
+              {leagues.filter(l => l.isActive).map((l) => (
                 <option key={l.id} value={l.id}>
                   {l.name} ({l.season})
                 </option>

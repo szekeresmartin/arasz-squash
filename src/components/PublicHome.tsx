@@ -1,10 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { League, Match, Player, Result } from '../types';
+import { League, Match, Player, Result, Season } from '../types';
 import { Trophy, Calendar, CheckSquare, ArrowRight, Newspaper } from 'lucide-react';
-import { getLeagueClassLabel } from '../data';
+import { getLeagueClassLabel } from '../lib/league-routes';
 import { getLatestPublicResultsCache, loadLatestPublicResults, type LatestPublicResultRow } from '../lib/public-results';
 
 interface PublicHomeProps {
+  seasons: Season[];
   players: Player[];
   leagues: League[];
   matches: Match[];
@@ -13,10 +14,12 @@ interface PublicHomeProps {
   publicResultsRevision: number;
 }
 
-export default function PublicHome({ players, leagues, matches, results, setView, publicResultsRevision }: PublicHomeProps) {
-  const activeLeagues = useMemo(() => leagues.filter(l => l.isActive).slice(0, 5), [leagues]);
-  const plannedMatchesCount = useMemo(() => matches.filter(m => m.status === 'Tervezett').length, [matches]);
-  const completedMatchesCount = useMemo(() => matches.filter(m => m.status === 'Jóváhagyva').length, [matches]);
+export default function PublicHome({ seasons, players, leagues, matches, results, setView, publicResultsRevision }: PublicHomeProps) {
+  const currentSeason = seasons.find(season => season.isCurrent);
+  const activeLeagues = useMemo(() => leagues.filter(league => currentSeason ? league.seasonId === currentSeason.id : league.isActive), [leagues, currentSeason]);
+  const activeLeagueIds = useMemo(() => new Set(activeLeagues.map(league => league.id)), [activeLeagues]);
+  const plannedMatchesCount = useMemo(() => matches.filter(m => activeLeagueIds.has(m.leagueId) && m.status === 'Tervezett').length, [matches, activeLeagueIds]);
+  const completedMatchesCount = useMemo(() => matches.filter(m => activeLeagueIds.has(m.leagueId) && m.status === 'Jóváhagyva').length, [matches, activeLeagueIds]);
   const playerNameById = useMemo(() => new Map(players.map(player => [player.id, player.name])), [players]);
   const cachedLatestResults = getLatestPublicResultsCache();
   const [latestPublicResults, setLatestPublicResults] = useState<LatestPublicResultRow[]>(cachedLatestResults ?? []);
@@ -71,7 +74,7 @@ export default function PublicHome({ players, leagues, matches, results, setView
   }, [latestPublicResults]);
 
   const getPlayerName = (id: string) => playerNameById.get(id) || 'Ismeretlen játékos';
-  const getLeagueName = (leagueId: string) => `${leagueId.split('-').pop()?.toUpperCase() || leagueId} liga`;
+  const getLeagueName = (leagueId: string) => leagues.find(league => league.id === leagueId)?.name ?? 'Liga';
 
   return (
     <div className="space-y-12 pb-16 animate-fadeIn bg-radial-pattern">
@@ -81,7 +84,7 @@ export default function PublicHome({ players, leagues, matches, results, setView
         <div className="relative z-10 max-w-3xl space-y-6">
           <div className="inline-flex items-center gap-2 bg-white/10 backdrop-blur-md px-4 py-2 rounded-full text-sm font-display font-black tracking-[0.18em] uppercase border border-white/10">
             <Trophy className="w-4 h-4 text-yellow-400" />
-            15. squash liga
+            {currentSeason?.name ?? 'Squash liga'}
           </div>
 
           <h1 className="font-display text-4xl sm:text-5xl lg:text-6xl font-black tracking-[-0.05em] leading-[0.92] drop-shadow-[0_4px_18px_rgba(0,0,0,0.18)]">
@@ -164,7 +167,7 @@ export default function PublicHome({ players, leagues, matches, results, setView
       <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
         <div className="bg-white p-6 rounded-2xl border border-gray-150 shadow-xs flex items-center justify-between">
           <div className="space-y-1">
-            <p className="text-xs font-mono text-gray-500 uppercase tracking-widest">Aktív ligák</p>
+            <p className="text-xs font-mono text-gray-500 uppercase tracking-widest">Ligacsoportok</p>
             <h4 className="text-3xl font-display font-extrabold text-gray-900">{activeLeagues.length} Liga</h4>
           </div>
           <div className="bg-brand-red/10 text-brand-red p-3 rounded-xl">
@@ -224,7 +227,7 @@ export default function PublicHome({ players, leagues, matches, results, setView
                     </p>
                   </div>
                   <span className="text-[10px] font-mono font-bold px-2.5 py-1 bg-gray-100 text-gray-600 rounded-md whitespace-nowrap">
-                    AKTÍV
+                    {league.isActive ? 'AKTÍV' : 'ELŐKÉSZÍTÉS'}
                   </span>
                 </div>
 

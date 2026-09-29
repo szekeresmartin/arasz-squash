@@ -89,7 +89,9 @@ function loadLatestPublicResultsFresh(): Promise<LatestPublicResultRow[]> {
     return rows;
   })();
 
-  latestPublicResultsPromise.finally(() => {
+  void latestPublicResultsPromise.then(() => {
+    latestPublicResultsPromise = null;
+  }, () => {
     latestPublicResultsPromise = null;
   });
 

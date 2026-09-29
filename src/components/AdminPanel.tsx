@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { parseScheduleCsv, type ScheduleRow } from '../lib/schedule-import';
 import { Player, League, Match, Sponsor, MatchScore } from '../types';
 import { getMatchDisplayPlayerIds, formatMatchScoreLabel } from '../lib/match-order';
 import { 
@@ -234,6 +235,8 @@ export default function AdminPanel({
       setNewLeagueRules('');
       setSelectedLeaguePlayers([]);
       setIsAddingLeague(false);
+    } catch {
+      // App displays the error. Preserve the form so the admin can retry.
     } finally {
       setIsSavingLeague(false);
     }
@@ -428,6 +431,8 @@ export default function AdminPanel({
       setNewPlayerPhone('');
       setNewPlayerEmail('');
       setIsAddingPlayer(false);
+    } catch {
+      // App displays the error. Preserve the form so the admin can retry.
     } finally {
       setIsSavingPlayer(false);
     }
@@ -650,20 +655,10 @@ export default function AdminPanel({
   const [csvContent, setCsvContent] = useState<string>('');
   const [targetImportLeagueId, setTargetImportLeagueId] = useState<string>('');
   
-  interface ParsedRow {
-    lineNum: number;
-    round: number;
-    player1Name: string;
-    player2Name: string;
-    date: string;
-    court: string;
-    errors: string[];
-    isValid: boolean;
-  }
-  
-  const [parsedRows, setParsedRows] = useState<ParsedRow[]>([]);
+  const [parsedRows, setParsedRows] = useState<ScheduleRow[]>([]);
   const [isDragOver, setIsDragOver] = useState<boolean>(false);
   const [importSuccess, setImportSuccess] = useState<boolean>(false);
+  const [isImporting, setIsImporting] = useState(false);
 
   // Minta CSV betöltése azonnali tesztelhetőségért
   const loadSampleCSV = () => {
@@ -676,108 +671,34 @@ export default function AdminPanel({
     parseCSVText(sample);
   };
 
-  const parseCSVText = (text: string) => {
+  const parseCSVText = (text: string, leagueId = targetImportLeagueId) => {
     setImportSuccess(false);
-    const lines = text.split('\n').map(l => l.trim()).filter(l => l.length > 0);
-    if (lines.length <= 1) {
-      setParsedRows([]);
-      return;
-    }
-
-    const rows: ParsedRow[] = [];
-    
-    // Feldolgozás a fejrész után (második sortól)
-    for (let i = 1; i < lines.length; i++) {
-      const line = lines[i];
-      const cols = line.split(',').map(c => c.trim());
-      
-      const errors: string[] = [];
-      const round = parseInt(cols[0], 10);
-      const player1Name = cols[1] || '';
-      const player2Name = cols[2] || '';
-      const date = cols[3] || '';
-      const court = cols[4] || '1-es pálya';
-
-      // 1. Kör validálás
-      if (isNaN(round) || round <= 0) {
-        errors.push('A forduló sorszáma érvénytelen (csak pozitív egész szám).');
-      }
-
-      // 2. Játékos 1 létezik-e az adatbázisban
-      const p1 = players.find(p => p.name.toLowerCase() === player1Name.toLowerCase());
-      if (!p1 && player1Name) {
-        errors.push(`'${player1Name}' nevű játékos nincs regisztrálva az adatbázisban!`);
-      } else if (!player1Name) {
-        errors.push('Hazai játékos megadása kötelező.');
-      }
-
-      // 3. Játékos 2 létezik-e
-      const p2 = players.find(p => p.name.toLowerCase() === player2Name.toLowerCase());
-      if (!p2 && player2Name) {
-        errors.push(`'${player2Name}' nevű játékos nincs regisztrálva az adatbázisban!`);
-      } else if (!player2Name) {
-        errors.push('Vendég játékos megadása kötelező.');
-      }
-
-      // Onanizmus ellenőrzés
-      if (player1Name && player2Name && player1Name.toLowerCase() === player2Name.toLowerCase()) {
-        errors.push('A játékos nem játszhat önmaga ellen.');
-      }
-
-      // 4. Dátum formátum ellenőrzése (YYYY-MM-DD minta)
-      const dateRegex = /^\d{4}-\d{2}-\d{2}$/;
-      if (!dateRegex.test(date)) {
-        errors.push(`Hibás dátum formátum: '${date}'. Elvárt: ÉÉÉÉ-HH-NN (pl. 2026-07-25)`);
-      }
-
-      rows.push({
-        lineNum: i + 1,
-        round: isNaN(round) ? 0 : round,
-        player1Name,
-        player2Name,
-        date,
-        court,
-        errors,
-        isValid: errors.length === 0
-      });
-    }
-
-    setParsedRows(rows);
+    setParsedRows(parseScheduleCsv(text, leagueId, players, matches));
   };
 
-  const executeScheduleImport = () => {
-    if (!targetImportLeagueId) {
-      alert('Kérjük, válaszd ki a cél bajnokságot az importáláshoz!');
-      return;
+  const executeScheduleImport = async () => {
+    if (!targetImportLeagueId || isImporting) return;
+    const rows = parseScheduleCsv(csvContent, targetImportLeagueId, players, matches);
+    setParsedRows(rows);
+    const validRows = rows.filter(row => row.isValid);
+    if (validRows.length === 0) return;
+    const matchesToImport: Match[] = validRows.map((row, index) => ({
+      id: `m_imp_${Date.now()}_${index}`, leagueId: targetImportLeagueId,
+      round: row.round, player1Id: row.player1Id!, player2Id: row.player2Id!,
+      date: row.date, court: row.court, status: 'Tervezett',
+    }));
+    setIsImporting(true);
+    setImportSuccess(false);
+    try {
+      await onAddMatches(matchesToImport);
+      setImportSuccess(true);
+      setCsvContent('');
+      setParsedRows([]);
+    } catch {
+      // App displays the failure; keep the CSV available for another attempt.
+    } finally {
+      setIsImporting(false);
     }
-
-    const validRows = parsedRows.filter(r => r.isValid);
-    if (validRows.length === 0) {
-      alert('Nincs importálható érvényes sor a táblázatban.');
-      return;
-    }
-
-    // Átalakítjuk a mérkőzéseket Match entitásokká
-    const matchesToImport: Match[] = validRows.map((r, idx) => {
-      const p1Id = players.find(p => p.name.toLowerCase() === r.player1Name.toLowerCase())!.id;
-      const p2Id = players.find(p => p.name.toLowerCase() === r.player2Name.toLowerCase())!.id;
-      
-      return {
-        id: `m_imp_${Date.now()}_${idx}`,
-        leagueId: targetImportLeagueId,
-        round: r.round,
-        player1Id: p1Id,
-        player2Id: p2Id,
-        date: r.date,
-        court: r.court,
-        status: 'Tervezett'
-      };
-    });
-
-    onAddMatches(matchesToImport);
-    setImportSuccess(true);
-    setCsvContent('');
-    setParsedRows([]);
   };
 
   const handleDragOver = (e: React.DragEvent) => {
@@ -851,7 +772,7 @@ export default function AdminPanel({
               <span className="text-xs font-mono font-bold uppercase text-gray-400">1. Cél Bajnokság Kiválasztása *</span>
               <select
                 value={targetImportLeagueId}
-                onChange={(e) => setTargetImportLeagueId(e.target.value)}
+                onChange={(e) => { setTargetImportLeagueId(e.target.value); parseCSVText(csvContent, e.target.value); }}
                 className="w-full bg-gray-50 border rounded-lg px-3 py-2 text-sm font-semibold"
                 required
               >
@@ -975,7 +896,7 @@ export default function AdminPanel({
                 <div className="pt-2">
                   <button
                     onClick={executeScheduleImport}
-                    disabled={!targetImportLeagueId || validCount === 0}
+                    disabled={isImporting || !targetImportLeagueId || validCount === 0}
                     className="w-full bg-brand-red disabled:bg-gray-200 disabled:text-gray-400 disabled:border-transparent text-white font-mono text-xs font-bold uppercase tracking-wider py-3.5 rounded-xl transition-all flex items-center justify-center gap-2 cursor-pointer"
                   >
                     <CheckCircle2 className="w-4 h-4" />

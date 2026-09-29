@@ -162,6 +162,24 @@ export async function createLeague(
   const displayOrder = await fetchNextDisplayOrder(accessToken, seasonId);
   const id = `l_${Date.now()}`;
 
+  const config = getSupabaseConfig()!;
+  const membersResponse = memberPlayerIds.length > 0 ? await fetch(
+    `${config.supabaseUrl}/rest/v1/public_players?select=id,name&id=in.(${memberPlayerIds.map(encodeURIComponent).join(',')})`,
+    { headers: { apikey: config.supabaseAnonKey, Authorization: `Bearer ${accessToken}` } },
+  ) : null;
+  if (membersResponse && !membersResponse.ok) {
+    throw new AdminDataError(await extractErrorMessage(membersResponse, 'public_players'), 'remote');
+  }
+  const members = membersResponse ? await membersResponse.json() as Array<{ id: string; name: string }> : [];
+  if (members.length !== new Set(memberPlayerIds).size) {
+    throw new AdminDataError('A kiválasztott játékosok egyike nem található.', 'remote');
+  }
+  const memberById = new Map(members.map(member => [member.id, member]));
+  const newMembers = [...new Set(memberPlayerIds)].map((memberId, index) => ({
+    id: `p_${id}_${index + 1}`, league_id: id, name: memberById.get(memberId)!.name,
+    source_sheet_name: 'Admin', order_index: index + 1, active: true,
+  }));
+
   const [created] = await adminRequest<Array<{
     id: string;
     season_id: string;
@@ -181,18 +199,14 @@ export async function createLeague(
     sheet_name: league.name,
     class_label: league.name,
     display_order: displayOrder,
-    player_count: memberPlayerIds.length,
+    player_count: newMembers.length,
     rules: league.rules,
     is_active: league.isActive,
   }, true);
 
-  if (memberPlayerIds.length > 0) {
-    await adminRequest(
-      accessToken,
-      `players?id=in.(${memberPlayerIds.map(encodeURIComponent).join(',')})`,
-      'PATCH',
-      { league_id: id },
-    );
+  if (newMembers.length > 0) {
+    // Each season keeps its own player rows, so past results retain their members.
+    await adminRequest(accessToken, 'players', 'POST', newMembers);
   }
 
   return {
@@ -201,7 +215,7 @@ export async function createLeague(
     season: seasonId,
     rules: created.rules,
     isActive: created.is_active,
-    playerIds: memberPlayerIds,
+    playerIds: newMembers.map(member => member.id),
     seasonId: created.season_id,
     sheetName: created.sheet_name,
     classLabel: created.class_label,
@@ -240,12 +254,20 @@ export async function updateLeague(accessToken: string, league: League): Promise
 }
 
 export async function createPlayer(accessToken: string, player: Player, leagueId: string): Promise<void> {
+  const config = getSupabaseConfig();
+  if (!config) throw new AdminDataError('A Supabase nincs konfigurálva.', 'config');
+  const response = await fetch(
+    `${config.supabaseUrl}/rest/v1/public_players?select=order_index&league_id=eq.${encodeURIComponent(leagueId)}&order=order_index.desc&limit=1`,
+    { headers: { apikey: config.supabaseAnonKey, Authorization: `Bearer ${accessToken}` } },
+  );
+  if (!response.ok) throw new AdminDataError(await extractErrorMessage(response, 'public_players'), 'remote');
+  const rows = await response.json() as Array<{ order_index: number }>;
   await adminRequest(accessToken, 'players', 'POST', {
     id: player.id,
     league_id: leagueId,
     name: player.name,
     source_sheet_name: 'Admin',
-    order_index: 0,
+    order_index: (rows[0]?.order_index ?? 0) + 1,
     active: true,
     phone: player.phone ?? null,
     email: player.email ?? null,

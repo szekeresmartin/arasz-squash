@@ -1,11 +1,12 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { Suspense, lazy, useState, useEffect, useMemo } from 'react';
 import { Player, Match, Standing } from '../types';
 import { Trophy, Calendar, Users, FileText, ArrowLeft, Star, MapPin, Eye, CheckCircle2, Send, Shield, Award, Orbit } from 'lucide-react';
-import { calculateStandings } from '../data';
-import SubmitResult from './SubmitResult';
-import { getPublicLeagueDataCache, loadPublicLeagueData, type PublicLeagueData } from '../lib/public-leagues';
+import { calculateStandings } from '../lib/standings';
+import { type PublicLeagueData } from '../lib/public-leagues';
 import { getMatchDisplayPlayerIds, formatMatchScoreLabel } from '../lib/match-order';
 import type { SubmitMatchResultOutcome } from '../lib/result-submissions';
+
+const SubmitResult = lazy(() => import('./SubmitResult'));
 
 interface PublicLeaguesProps {
   onSubmitResult: (payload: {
@@ -24,7 +25,9 @@ interface PublicLeaguesProps {
   setView: (view: 'home' | 'leagues' | 'rules' | 'admin', extra?: { leagueId?: string; subTab?: string }) => void;
   selectedLeagueId: string | null;
   initialSubTab?: string;
-  publicLeagueDataRevision: number;
+  publicData: PublicLeagueData;
+  dataStatus: 'loading' | 'ready' | 'error';
+  onRetry: () => void;
 }
 
 const LEAGUE_TABS = [
@@ -41,12 +44,14 @@ export default function PublicLeagues({
   setView,
   selectedLeagueId,
   initialSubTab = 'tabella',
-  publicLeagueDataRevision,
+  publicData,
+  dataStatus,
+  onRetry,
 }: PublicLeaguesProps) {
   const [activeTab, setActiveTab] = useState<string>(initialSubTab);
-  const [publicData, setPublicData] = useState<PublicLeagueData | null>(getPublicLeagueDataCache());
-  const [isLoading, setIsLoading] = useState(() => !getPublicLeagueDataCache());
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const isLoading = dataStatus === 'loading';
+  const loadError = dataStatus === 'error' ? 'Az adatok most nem elérhetők.' : null;
+  const hasData = publicData.leagues.length > 0;
 
   // Az al-fület beállítjuk ha kívülről kapunk paramétert
   useEffect(() => {
@@ -55,51 +60,12 @@ export default function PublicLeagues({
     }
   }, [initialSubTab, selectedLeagueId]);
 
-  useEffect(() => {
-    let cancelled = false;
-
-    const loadLeagueData = async () => {
-      if (!publicData) {
-        setIsLoading(true);
-      }
-      setLoadError(null);
-
-      try {
-        const data = await loadPublicLeagueData();
-        if (cancelled) {
-          return;
-        }
-
-        setPublicData(data);
-      } catch (error) {
-        if (cancelled) {
-          return;
-        }
-
-        const message = error instanceof Error ? error.message : 'Ismeretlen hiba történt a ligaadatok betöltésekor.';
-        if (!publicData) {
-          setLoadError(message);
-          setPublicData(null);
-        }
-      } finally {
-        if (!cancelled) {
-          setIsLoading(false);
-        }
-      }
-    };
-
-    void loadLeagueData();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [publicLeagueDataRevision]);
-
   const players = publicData?.players ?? [];
   const leagues = publicData?.leagues ?? [];
   const matches = publicData?.matches ?? [];
   const results = publicData?.results ?? [];
   const standings = publicData?.standings ?? [];
+  const currentSeason = publicData.seasons.find(season => season.isCurrent);
 
   const navigateToTab = (tabId: string) => {
     setActiveTab(tabId);
@@ -138,7 +104,7 @@ export default function PublicLeagues({
   );
 
   const currentLeagueMatches = useMemo(
-    () => (currentLeague ? matches.filter(match => match.leagueId === currentLeague.id && match.status !== 'Beküldve') : []),
+    () => (currentLeague ? matches.filter(match => match.leagueId === currentLeague.id) : []),
     [currentLeague, matches],
   );
   const currentLeagueResults = useMemo(
@@ -224,23 +190,7 @@ export default function PublicLeagues({
         'Ettől az alábbi esetekben lehet eltérni: ha mindkét játékos egyetért, akkor a mérkőzés a választott labdatípussal játszható.',
     ];
 
-  const retryLoadPublicData = async () => {
-    setIsLoading(true);
-    setLoadError(null);
-
-    try {
-      const data = await loadPublicLeagueData();
-      setPublicData(data);
-    } catch (error) {
-      const message = error instanceof Error ? error.message : 'Ismeretlen hiba történt a ligaadatok betöltésekor.';
-      setLoadError(message);
-      setPublicData(null);
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  if (isLoading && !publicData) {
+  if (isLoading && !hasData) {
     return (
       <div className="space-y-8 animate-fadeIn pb-16">
         <div>
@@ -273,7 +223,7 @@ export default function PublicLeagues({
     );
   }
 
-  if (loadError && !publicData) {
+  if (loadError && !hasData) {
     return (
       <div className="space-y-8 animate-fadeIn pb-16">
         <div>
@@ -292,7 +242,7 @@ export default function PublicLeagues({
             {loadError}
           </p>
           <button
-            onClick={() => void retryLoadPublicData()}
+            onClick={onRetry}
             className="mt-4 inline-flex items-center justify-center rounded-xl bg-amber-700 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-amber-800"
           >
             Újrapróbálás
@@ -319,7 +269,7 @@ export default function PublicLeagues({
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-5 gap-6">
-          {leagues.filter((league) => league.isActive).map((league) => {
+          {leagues.filter(league => currentSeason ? league.seasonId === currentSeason.id : league.isActive).map((league) => {
             return (
               <div
                 key={league.id}
@@ -384,7 +334,7 @@ export default function PublicLeagues({
                 {currentLeague.classLabel || 'Bajnokság'}
               </span>
               <span className="text-xs font-mono bg-emerald-50 text-emerald-700 font-bold px-2.5 py-0.5 rounded-md border border-emerald-150">
-                Folyamatban
+                {currentLeague.isActive ? 'Folyamatban' : approvedLeagueResults.length > 0 ? 'Lezárult' : 'Előkészítés alatt'}
               </span>
             </div>
             <p className="text-xs text-gray-500 font-mono mt-1.5">{currentLeague.season}</p>
@@ -392,19 +342,19 @@ export default function PublicLeagues({
         </div>
 
         {/* Eredmény beküldése gyors gomb - átirányítás a belső fülre */}
-        <button
+        {currentLeague.isActive && <button
           onClick={() => navigateToTab('eredmeny_bekuldese')}
           className="bg-brand-red text-white text-xs font-mono font-bold uppercase tracking-wider px-5 py-3.5 rounded-xl hover:bg-brand-maroon shadow-xs transition-all flex items-center justify-center gap-2"
           id="league-detail-submit"
         >
           <Send className="w-4 h-4" />
           Eredmény beküldése
-        </button>
+        </button>}
       </div>
 
       {/* Részletező Tab gombok */}
       <div className="flex overflow-x-auto pb-1 border-b border-gray-150 gap-2 scrollbar-none" id="league-tab-navigation">
-        {LEAGUE_TABS.map((tab) => {
+        {LEAGUE_TABS.filter(tab => currentLeague.isActive || tab.id !== 'eredmeny_bekuldese').map((tab) => {
           const isSelected = activeTab === tab.id;
           return (
             <button
@@ -552,6 +502,8 @@ export default function PublicLeagues({
           ) : (
             roundNumbers.map((roundNum) => {
               const roundMatches = roundsByNumber.get(roundNum) ?? [];
+              const playingIds = new Set(roundMatches.flatMap(match => [match.player1Id, match.player2Id]));
+              const restingPlayers = currentLeaguePlayers.filter(player => !playingIds.has(player.id));
               return (
                 <div key={roundNum} className="bg-white border border-gray-150 rounded-2xl overflow-hidden shadow-xs">
                   <div className="bg-gray-50 border-b border-gray-150 px-6 py-4 flex justify-between items-center">
@@ -560,6 +512,7 @@ export default function PublicLeagues({
                     </span>
                     <span className="text-xs text-gray-450 font-mono font-semibold">
                       {roundMatches.length} mérkőzés
+                      {restingPlayers.length > 0 && <span className="block mt-1">Pihenő: {restingPlayers.map(player => player.name).join(', ')}</span>}
                     </span>
                   </div>
 
@@ -567,7 +520,7 @@ export default function PublicLeagues({
                     {roundMatches.map((match) => {
                       const isApproved = match.status === 'Jóváhagyva';
                       const isPendingApproval = match.status === 'Beküldve';
-                      const isPlanned = match.status === 'Tervezett';
+                      const isPlanned = match.status === 'Tervezett' && currentLeague.isActive;
                       const score = match.submittedScore;
                       const [displayPlayer1Id, displayPlayer2Id] = getMatchDisplayPlayerIds(match);
 
@@ -592,13 +545,6 @@ export default function PublicLeagues({
                                 <span className="text-xs text-gray-400 font-mono flex items-center gap-1">
                                   <Calendar className="w-3.5 h-3.5" />
                                   {match.round}. forduló
-                                </span>
-                              )}
-
-                              {match.sourceCell && (
-                                <span className="text-xs text-gray-400 font-mono flex items-center gap-1">
-                                  <MapPin className="w-3.5 h-3.5" />
-                                  {match.sourceCell}{match.reverseSourceCell ? ` / ${match.reverseSourceCell}` : ''}
                                 </span>
                               )}
                             </div>
@@ -873,8 +819,9 @@ export default function PublicLeagues({
       )}
 
       {/* TAB 6: EREDMÉNY BEKÜLDÉSE (SUBMIT RESULT) */}
-      {activeTab === 'eredmeny_bekuldese' && (
+      {activeTab === 'eredmeny_bekuldese' && currentLeague.isActive && (
         <div className="bg-white border border-gray-150 rounded-2xl p-4 sm:p-6 shadow-xs animate-fadeIn" id="eredmeny-bekuldese-pane">
+          <Suspense fallback={<p>Eredménybeküldő betöltése...</p>}>
           <SubmitResult
             players={players}
             leagues={leagues}
@@ -883,6 +830,7 @@ export default function PublicLeagues({
             setView={setView}
             preselectedLeagueId={currentLeague.id}
           />
+          </Suspense>
         </div>
       )}
 

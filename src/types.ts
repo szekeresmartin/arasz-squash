@@ -65,6 +65,12 @@ export interface League {
   playerCount?: number;
 }
 
+export interface Season {
+  id: string;
+  name: string;
+  isCurrent: boolean;
+}
+
 export interface Standing {
   leagueId?: string;
   playerId: string;

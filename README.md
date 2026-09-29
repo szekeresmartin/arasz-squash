@@ -2,6 +2,39 @@
 
 Vite + React + TypeScript alapú squash liga prototípus.
 
+## 15. és 16. liga
+
+A 15. liga lezárult, eredményei és játékosai az eredeti azonosítóikkal megmaradtak.
+A liga történetének új oszlopa a mellékelt `16.arasz-öntöde liga.xlsx` munkafüzet
+„Liga történelem” lapjának P oszlopából származik.
+
+A 16. liga 5 csoportja, 41 nevezése és 148 mérkőzése a
+`data/seasons/season-16.json` fájlban és a Supabase-adatbázisban található.
+Az A–D ligák 7 hetesek, az E liga 9 hetes, minden héten egy pihenővel.
+Az új bajnokság aktív, az eredménybeküldés megnyílt.
+A szervező pontosítása alapján a B liga 8. játékosa Kovács László,
+a C liga 1. játékosa Varga Lorena.
+
+A két eredeti fájl a pontosított nevekkel újraolvasható:
+
+```bash
+python3 scripts/import-season-16.py "/útvonal/16.arasz-öntöde liga.xlsx" "/útvonal/Arasz_Ontode_16_kor_heti_beosztas.xlsx" --b-player "Kovács László"
+npm run season:16
+npm run season:16 -- --apply --activate
+```
+
+A `--b-player` lehet `Kovács László` vagy `Varga Lorena`; a másik név a C ligába kerül.
+A kiolvasó nem módosítja az Excel-fájlokat. Ellenőrzi a névsort, az összes párosítást,
+a heti ütközéseket és a pihenőket. A betöltő minden írás előtt helyi biztonsági
+mentést készít a Gitből kizárt `.local/backups` könyvtárba. Újrafuttatáskor nem
+állítja vissza a mérkőzések eredményeit, és a régi szezon játékosait sem helyezi át.
+A korábban ideiglenes névvel létrehozott két nevezést az azonosítók megtartásával pontosítja.
+A `--prepare-current` az új bajnokságot aktuálissá teszi, és lezárja a régi ligákat,
+de az új ligákban nem nyitja meg az eredménybeküldést.
+
+Ellenőrzés: `npm run test` (TypeScript, production build, útvonalak, sorsolás,
+liga története, pontozás, többoldalas adatlekérés és adminimport).
+
 ## Futatás
 
 1. Függőségek telepítése: `npm install`
@@ -23,22 +56,31 @@ Megjegyzés: a `netlify.toml` már benne van a projektben, így a belső útvona
 
 ## GitHub átadás
 
-Ha a megrendelő vagy a webhosztingot kezelő fél GitHubon szeretné átvenni a projektet, ez a javasolt folyamat:
-
-1. Hozz létre egy privát vagy publikus GitHub repositoryt.
-2. Töltsd fel a teljes projektet.
-3. Ellenőrizd, hogy a `dist/` mappa ne maradjon ki a build után sem, mert ebből készül a telepíthető weboldal.
-4. A repository `README.md` fájljában hagyd bent a build és deploy lépéseket.
-5. A repository linkjét küldd el nekik, vagy add hozzá őket collaboratornak.
-
-Szükséges helyi parancsok:
+A projekt a meglévő [arasz-squash repó](https://github.com/szekeresmartin/arasz-squash)
+`main` ágáról tölthető le. A korábban megadott hozzáférés továbbra is használható.
+Meglévő munkapéldány frissítése és a feltölthető oldal elkészítése:
 
 ```bash
-npm install
+git pull --ff-only origin main
+npm ci
 npm run build
 ```
 
-A kész statikus weboldal a `dist/` mappában lesz.
+A build előtt a meglévő `.env` fájlban legyen beállítva a `VITE_SUPABASE_URL`
+és a `VITE_SUPABASE_ANON_KEY`. Új munkapéldánynál az `.env.example` alapján
+hozható létre a `.env`, a korábban átadott publikus konfigurációval.
+
+A kész statikus weboldal a `dist/` mappában lesz; ez a mappa buildkor keletkezik,
+és nincs verziókezelve. A tartalmát kell a meglévő webrootba másolni, hogy az
+`index.html` közvetlenül az `assets/` mappa mellé kerüljön. Először az új assetek,
+majd az `index.html` feltöltése javasolt. A meglévő szerverbeállítások és az
+SPA-útvonalakhoz tartozó `index.html` fallback maradjon érvényben.
+
+A 15. liga lezárása és a 16. liga aktiválása a meglévő Supabase-adatbázisban
+már megtörtént. Ehhez a feltöltéshez csak a frontendet kell frissíteni;
+az adatimportot és az adatbázis-inicializáló scripteket nem kell újra futtatni.
+Feltöltés után a `/ligatortenet`, a `/bajnoksag/16-b-liga` és az eredménybeküldő
+megnyitásával ellenőrizhető a frissítés.
 
 ### Mit kell nekik átadni
 

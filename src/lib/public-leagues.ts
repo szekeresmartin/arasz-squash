@@ -1,5 +1,6 @@
-import { calculateStandings } from '../data';
-import { League, Match, Player, Result, Sponsor, Standing } from '../types';
+import { calculateStandings } from './standings';
+import { fetchPublicRows } from './public-fetch';
+import { League, Match, Player, Result, Sponsor, Standing, Season } from '../types';
 
 type SupabaseLeagueRow = {
   id: string;
@@ -86,6 +87,7 @@ type SupabaseResultRow = {
 };
 
 export type PublicLeagueData = {
+  seasons: Season[];
   leagues: League[];
   players: Player[];
   matches: Match[];
@@ -125,11 +127,11 @@ function formatSeasonLabel(seasonId: string) {
     .join(' ');
 }
 
-function mapLeagueRow(row: SupabaseLeagueRow, playerIds: string[]): League {
+function mapLeagueRow(row: SupabaseLeagueRow, playerIds: string[], seasonName?: string): League {
   return {
     id: row.id,
     name: row.name,
-    season: formatSeasonLabel(row.season_id),
+    season: seasonName ?? formatSeasonLabel(row.season_id),
     rules: row.rules,
     isActive: row.is_active,
     playerIds,
@@ -266,23 +268,16 @@ async function fetchSupabaseRows<T>(path: string): Promise<T[]> {
     throw new Error('Supabase public config is missing');
   }
 
-  const response = await fetch(`${config.supabaseUrl}/rest/v1/${path}`, {
-    headers: {
+  return fetchPublicRows<T>(`${config.supabaseUrl}/rest/v1/${path}`, {
       apikey: config.supabaseAnonKey,
       Authorization: `Bearer ${config.supabaseAnonKey}`,
       Accept: 'application/json',
-    },
   });
-
-  if (!response.ok) {
-    throw new Error(`Supabase ${path} read failed with status ${response.status}`);
-  }
-
-  return response.json() as Promise<T[]>;
 }
 
 async function fetchPublicLeagueDataFromSupabase(): Promise<PublicLeagueData> {
   const corePromise = Promise.all([
+    fetchSupabaseRows<{ id: string; name: string; is_current: boolean }>('seasons?select=id,name,is_current&order=id.asc'),
     fetchSupabaseRows<SupabaseLeagueRow>('leagues?select=id,season_id,slug,name,sheet_name,class_label,display_order,player_count,rules,is_active&order=display_order.asc'),
     fetchSupabaseRows<SupabasePlayerRow>('public_players?select=id,league_id,name,source_sheet_name,header_cell,row_cell,order_index,active&order=league_id.asc,order_index.asc'),
     fetchPublicMatchesRows(),
@@ -290,7 +285,9 @@ async function fetchPublicLeagueDataFromSupabase(): Promise<PublicLeagueData> {
     fetchSupabaseRows<SupabaseSponsorRow>('sponsors?select=id,name,logo_text,logo_path,website_url,color_hex,is_active,display_order&order=display_order.asc'),
   ]);
 
-  const [leagueRows, playerRows, matchRows, resultRows, sponsorRows] = await corePromise;
+  const [seasonRows, leagueRows, playerRows, matchRows, resultRows, sponsorRows] = await corePromise;
+  const seasons = seasonRows.map(row => ({ id: row.id, name: row.name, isCurrent: row.is_current }));
+  const seasonNameById = new Map(seasons.map(season => [season.id, season.name]));
 
   const playerIdsByLeagueId = new Map<string, string[]>();
   const activePlayers = playerRows
@@ -311,7 +308,7 @@ async function fetchPublicLeagueDataFromSupabase(): Promise<PublicLeagueData> {
     .map((row) => row);
   const approvedResultByMatchId = new Map(approvedResultRows.map((row) => [row.match_id, row] as const));
 
-  const leagues = leagueRows.map((row) => mapLeagueRow(row, playerIdsByLeagueId.get(row.id) ?? []));
+  const leagues = leagueRows.map((row) => mapLeagueRow(row, playerIdsByLeagueId.get(row.id) ?? [], seasonNameById.get(row.season_id)));
   const matches = matchRows.map((row) => mapMatchRow(row, approvedResultByMatchId));
   const results = approvedResultRows.map(mapResultRow);
   const standings = buildFallbackStandings({
@@ -322,6 +319,7 @@ async function fetchPublicLeagueDataFromSupabase(): Promise<PublicLeagueData> {
   });
 
   return {
+    seasons,
     leagues,
     players: activePlayers,
     matches,
@@ -347,7 +345,7 @@ async function fetchPublicMatchesRows(): Promise<SupabaseMatchRow[]> {
   }
 }
 
-const LOCAL_SNAPSHOT_KEY = 'arasz-squash-public-data-snapshot-v1';
+const LOCAL_SNAPSHOT_KEY = 'arasz-squash-public-data-snapshot-v2';
 
 export function readPublicLeagueDataSnapshot(): PublicLeagueData | null {
   if (typeof window === 'undefined') {
@@ -356,7 +354,10 @@ export function readPublicLeagueDataSnapshot(): PublicLeagueData | null {
 
   try {
     const raw = window.localStorage.getItem(LOCAL_SNAPSHOT_KEY);
-    return raw ? JSON.parse(raw) as PublicLeagueData : null;
+    if (!raw) return null;
+    const data = JSON.parse(raw) as PublicLeagueData;
+    return ['seasons', 'leagues', 'players', 'matches', 'results', 'standings', 'sponsors']
+      .every(key => Array.isArray(data[key])) ? data : null;
   } catch {
     return null;
   }
