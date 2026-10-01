@@ -7,6 +7,10 @@ const apply = process.argv.includes('--apply');
 const activate = process.argv.includes('--activate');
 const prepareCurrent = process.argv.includes('--prepare-current');
 const oldSeasonId = 'season-2026-tavasz-nyar';
+const approvedNameCorrections = new Map([
+  ['player-16-c-8', 'Bíró Zoltán'],
+  ['player-16-e-4', 'Hajba Zóé'],
+]);
 const summary = {
   season: manifest.season.name, leagues: manifest.leagues.length,
   players: manifest.players.length, matches: manifest.matches.length,
@@ -64,7 +68,9 @@ if (!apply) {
   assert.equal(matches.length, 148);
   for (const expected of manifest.players) {
     const actual = players.find(row => row.id === expected.id);
-    if (actual?.name !== expected.name && actual?.name.includes(' vagy ') && !expected.name.includes(' vagy ')) {
+    if (actual?.name !== expected.name &&
+      (actual?.name.includes(' vagy ') || actual?.name === approvedNameCorrections.get(expected.id)) &&
+      !expected.name.includes(' vagy ')) {
       await request(`players?id=eq.${expected.id}`, 'PATCH', { name: expected.name });
       actual.name = expected.name;
     }

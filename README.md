@@ -14,6 +14,8 @@ Az A–D ligák 7 hetesek, az E liga 9 hetes, minden héten egy pihenővel.
 Az új bajnokság aktív, az eredménybeküldés megnyílt.
 A szervező pontosítása alapján a B liga 8. játékosa Kovács László,
 a C liga 1. játékosa Varga Lorena.
+A C liga 8. nevezése Bernáth Norbert, az E liga 4. nevezése Hajba Zoé;
+az eredeti munkafüzetek régi neveit az importáló ezekre javítja.
 
 A két eredeti fájl a pontosított nevekkel újraolvasható:
 

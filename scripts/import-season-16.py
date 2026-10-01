@@ -35,10 +35,11 @@ def main():
     parser.add_argument('--b-player', default=None, choices=['Kovács László', 'Varga Lorena'])
     args = parser.parse_args()
     roster, schedule = read_workbook(args.roster), read_workbook(args.schedule)
-    aliases = {}
+    # The original workbooks retain these superseded spellings/entry names.
+    aliases = {'Bíró Zoltán': 'Bernáth Norbert', 'Hajba Zóé': 'Hajba Zoé'}
     if args.b_player:
-        aliases = {'Kovács László vagy Lorena': args.b_player,
-                   'Lorena vagy Kovács Laci': 'Varga Lorena' if args.b_player == 'Kovács László' else 'Kovács László'}
+        aliases.update({'Kovács László vagy Lorena': args.b_player,
+                        'Lorena vagy Kovács Laci': 'Varga Lorena' if args.b_player == 'Kovács László' else 'Kovács László'})
     resolve = lambda name: aliases.get(name, name)
     data = {'season': {'id': 'season-16', 'slug': '16-liga', 'name': '16. liga',
                        'starts_at': None, 'ends_at': None, 'is_current': False},

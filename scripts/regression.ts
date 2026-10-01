@@ -14,6 +14,9 @@ import type { Result } from '../src/types';
 const originalFetch = globalThis.fetch;
 const temporaryDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'arasz-regression-'));
 try {
+  assert.equal(season.players.find(player => player.id === 'player-16-c-8')?.name, 'Bernáth Norbert');
+  assert.equal(season.players.find(player => player.id === 'player-16-e-4')?.name, 'Hajba Zoé');
+  assert.equal(season.players.some(player => ['Bíró Zoltán', 'Hajba Zóé'].includes(player.name)), false);
   for (const league of season.leagues) {
     const players = season.players.filter(player => player.league_id === league.id);
     const matches = season.matches.filter(match => match.league_id === league.id);
