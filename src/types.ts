@@ -23,6 +23,8 @@ export interface Person {
   photoUrl?: string;
   /** A kép útvonala a player-photos tárolóban (az admin törléshez). */
   photoPath?: string;
+  /** Születési év (csak ha a játékos megadta és az admin jóváhagyta). */
+  birthYear?: number;
 }
 
 export type MatchStatus = 'Tervezett' | 'Beküldve' | 'Jóváhagyva' | 'Elutasítva';

@@ -9,6 +9,7 @@ import AdminPhotos from './AdminPhotos';
 import AdminPyramid from './AdminPyramid';
 import AdminGallery from './AdminGallery';
 import { fetchPendingPyramidMatches } from '../lib/pyramid';
+import { fetchPendingBirthYears } from '../lib/birth-year';
 import { downloadPhotoSubmission, fetchPendingPhotoSubmissions } from '../lib/player-photos';
 import { 
   Trophy, Users, Calendar, CheckCircle2, XCircle, Edit3, Save, Plus, 
@@ -86,7 +87,8 @@ export default function AdminPanel({
         const token = await getAccessToken();
         const rows = await fetchPendingPhotoSubmissions(token);
         const arrived = await Promise.all(rows.map(row => downloadPhotoSubmission(token, row.storagePath).then(blob => Boolean(blob)).catch(() => false)));
-        if (!cancelled) setPendingPhotoCount(arrived.filter(Boolean).length);
+        const birthYears = await fetchPendingBirthYears(token).catch(() => []);
+        if (!cancelled) setPendingPhotoCount(arrived.filter(Boolean).length + birthYears.length);
       } catch {
         if (!cancelled) setPendingPhotoCount(0);
       }
@@ -1483,7 +1485,7 @@ export default function AdminPanel({
           { id: 'piramis', name: 'Piramis', count: pendingPyramidCount },
           { id: 'uj-bajnoksag', name: 'Új bajnokság indítása', count: 0 },
           { id: 'szemelyek', name: 'Játékos-azonosítók', count: 0 },
-          { id: 'kepek', name: 'Játékosképek', count: pendingPhotoCount },
+          { id: 'kepek', name: 'Adatlap-beküldések', count: pendingPhotoCount },
           { id: 'galeria', name: 'Galéria', count: 0 },
           { id: 'ligak', name: 'Ligacsoportok', count: 0 },
           { id: 'jatekosok', name: 'Játékosok', count: 0 },

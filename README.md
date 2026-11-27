@@ -94,6 +94,13 @@ Ehhez a `supabase/migrations/20261127_000020_player_photos.sql` fájlt kell lefu
   A feltöltött képek a régiek előtt jelennek meg; felirat, liga és törlés az
   adminban szerkeszthető. Migráció: `supabase/migrations/20261127_000023_gallery.sql`.
 
+### Születési év
+
+- Az adatlapon a „Születési év” sorban a játékos megadhatja az évét (csak az évet,
+  hozzájárulással); az admin jóváhagyása után jelenik meg „1985 (idén 41 éves)”
+  formában. Jóváhagyás: Admin → **Adatlap-beküldések**; közvetlen szerkesztés:
+  Admin → **Játékos-azonosítók**. Migráció: `supabase/migrations/20261127_000024_birth_year.sql`.
+
 ## Biztonság és mentés
 
 - **Admin = bejelentkezett felhasználó.** Az adatbázis minden bejelentkezett

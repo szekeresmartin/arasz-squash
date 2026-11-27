@@ -8,6 +8,7 @@ import {
 import { findLikelyDuplicates, normalizeName, uniquePersonId } from '../lib/persons';
 import { getPlayerDirectory } from '../lib/player-profiles';
 import { getPlayerPath } from '../lib/routing';
+import { isValidBirthYear, maxBirthYear, MIN_BIRTH_YEAR } from '../lib/birth-year';
 
 interface AdminPersonsProps {
   publicData: PublicLeagueData;
@@ -22,7 +23,7 @@ export default function AdminPersons({ publicData, getAccessToken, onDataChanged
   const [message, setMessage] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
   const [query, setQuery] = useState('');
   const [busy, setBusy] = useState(false);
-  const [drafts, setDrafts] = useState<Record<string, { name: string; note: string }>>({});
+  const [drafts, setDrafts] = useState<Record<string, { name: string; note: string; birthYear: string }>>({});
   const [dismissedPairs, setDismissedPairs] = useState<Set<string>>(new Set());
 
   useEffect(() => {
@@ -97,7 +98,12 @@ export default function AdminPersons({ publicData, getAccessToken, onDataChanged
   const handleSave = (person: Person) => {
     const draft = drafts[person.id];
     if (!draft || !draft.name.trim()) return;
-    void run(token => updatePerson(token, { id: person.id, name: draft.name, note: draft.note }), 'Mentve.').then(() => {
+    const year = draft.birthYear.trim() ? Number(draft.birthYear) : 0;
+    if (year && !isValidBirthYear(year)) {
+      setMessage({ tone: 'error', text: `Érvénytelen születési év (${MIN_BIRTH_YEAR}–${maxBirthYear()}).` });
+      return;
+    }
+    void run(token => updatePerson(token, { id: person.id, name: draft.name, note: draft.note, birthYear: year }), 'Mentve.').then(() => {
       setDrafts(current => { const next = { ...current }; delete next[person.id]; return next; });
     });
   };
@@ -163,8 +169,8 @@ export default function AdminPersons({ publicData, getAccessToken, onDataChanged
       {persons && (
         <div className="bg-white rounded-xl border divide-y">
           {visible.map(person => {
-            const draft = drafts[person.id] ?? { name: person.name, note: person.note ?? '' };
-            const dirty = draft.name !== person.name || draft.note !== (person.note ?? '');
+            const draft = drafts[person.id] ?? { name: person.name, note: person.note ?? '', birthYear: person.birthYear ? String(person.birthYear) : '' };
+            const dirty = draft.name !== person.name || draft.note !== (person.note ?? '') || draft.birthYear !== (person.birthYear ? String(person.birthYear) : '');
             const entries = entriesByPerson.get(person.id) ?? [];
             return (
               <div key={person.id} className="p-4 space-y-2">
@@ -178,9 +184,18 @@ export default function AdminPersons({ publicData, getAccessToken, onDataChanged
                   <input
                     value={draft.note}
                     onChange={e => setDrafts(current => ({ ...current, [person.id]: { ...draft, note: e.target.value } }))}
-                    placeholder="Megjegyzés (pl. születési év, település)"
+                    placeholder="Megjegyzés (pl. település) – csak az adminban látszik"
                     className="flex-1 rounded-lg border bg-gray-50 px-3 py-1.5 text-sm"
                     aria-label="Megjegyzés"
+                  />
+                  <input
+                    value={draft.birthYear}
+                    onChange={e => setDrafts(current => ({ ...current, [person.id]: { ...draft, birthYear: e.target.value.replace(/\D/g, '').slice(0, 4) } }))}
+                    inputMode="numeric"
+                    placeholder="Szül. év"
+                    title="Születési év – az adatlapon nyilvánosan látszik"
+                    className="w-24 rounded-lg border bg-gray-50 px-3 py-1.5 text-sm"
+                    aria-label="Születési év"
                   />
                   <span className="flex items-center gap-2">
                     <a href={getPlayerPath(person.id)} target="_blank" rel="noreferrer" className="font-mono text-xs text-gray-400 hover:text-brand-red">#{person.id}</a>

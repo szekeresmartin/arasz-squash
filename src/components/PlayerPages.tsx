@@ -7,6 +7,7 @@ import { getLeaguePath, navigateToPath, PYRAMID_PATH } from '../lib/routing';
 import { normalizeName } from '../lib/persons';
 import PlayerLink from './PlayerLink';
 import PlayerPhoto from './PlayerPhoto';
+import PlayerBirthYear from './PlayerBirthYear';
 
 interface PlayerPagesProps {
   publicData: PublicLeagueData;
@@ -34,7 +35,7 @@ export default function PlayerPages({ publicData, dataStatus, personId }: Player
   const person = publicData.persons.find(p => p.id === profile.id);
   // Képet csak az adatbázisban is meglévő személyhez lehet beküldeni.
   const canUpload = Boolean(publicData.hasPersonTable && person);
-  return <PlayerProfileView profile={profile} photoUrl={person?.photoUrl} canUpload={canUpload} />;
+  return <PlayerProfileView profile={profile} photoUrl={person?.photoUrl} birthYear={person?.birthYear} canUpload={canUpload} />;
 }
 
 function BackLink() {
@@ -253,7 +254,7 @@ function StatBars({ items }: { items: Array<{ label: string; value: number; disp
   );
 }
 
-function PlayerProfileView({ profile, photoUrl, canUpload }: { profile: PlayerProfile; photoUrl?: string; canUpload: boolean }) {
+function PlayerProfileView({ profile, photoUrl, birthYear, canUpload }: { profile: PlayerProfile; photoUrl?: string; birthYear?: number; canUpload: boolean }) {
   const current = profile.seasons.find(season => season.isCurrent);
   const { totals } = profile;
   const winRate = totals.matchesPlayed > 0 ? Math.round((totals.wins / totals.matchesPlayed) * 100) : 0;
@@ -275,6 +276,14 @@ function PlayerProfileView({ profile, photoUrl, canUpload }: { profile: PlayerPr
       <dl className="grid grid-cols-[auto_1fr] gap-x-8 gap-y-3 text-sm sm:text-base max-w-2xl content-start">
         <dt className="text-gray-400">Név</dt>
         <dd className="text-gray-800">{profile.name}</dd>
+        {(birthYear || canUpload) && (
+          <>
+            <dt className="text-gray-400">Születési év</dt>
+            <dd className="text-gray-800">
+              <PlayerBirthYear personId={profile.id} name={profile.name} birthYear={birthYear} canSubmit={canUpload} />
+            </dd>
+          </>
+        )}
         <dt className="text-gray-400">Aktuális liga</dt>
         <dd className="text-gray-800">
           {current ? (

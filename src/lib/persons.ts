@@ -76,7 +76,7 @@ export function uniquePersonId(name: string, taken: Set<string>): string {
  */
 export function derivePersonsFromPlayers(
   players: Player[],
-  personRows: Array<Pick<Person, 'id' | 'name' | 'photoUrl' | 'photoPath'>>,
+  personRows: Array<Pick<Person, 'id' | 'name' | 'photoUrl' | 'photoPath' | 'birthYear'>>,
 ): { players: Player[]; persons: Person[] } {
   const persons = new Map<string, Person>(personRows.map(row => [row.id, { ...row }]));
   const linked = players.map(player => {

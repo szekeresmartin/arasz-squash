@@ -402,13 +402,16 @@ export async function fetchAdminPersons(accessToken: string): Promise<Person[]> 
     throw new AdminDataError('A Supabase nincs konfigurálva.', 'config');
   }
 
-  const response = await fetch(`${config.supabaseUrl}/rest/v1/persons?select=id,name,note&order=name.asc`, {
-    headers: {
-      apikey: config.supabaseAnonKey,
-      Authorization: `Bearer ${accessToken}`,
-      Accept: 'application/json',
-    },
-  });
+  const headers = {
+    apikey: config.supabaseAnonKey,
+    Authorization: `Bearer ${accessToken}`,
+    Accept: 'application/json',
+  };
+  // A születési év a 000024-es migrációval érkezik; előtte nélküle kérdezzük le.
+  let response = await fetch(`${config.supabaseUrl}/rest/v1/persons?select=id,name,note,birth_year&order=name.asc`, { headers });
+  if (response.status === 400) {
+    response = await fetch(`${config.supabaseUrl}/rest/v1/persons?select=id,name,note&order=name.asc`, { headers });
+  }
 
   if (!response.ok) {
     let message = await extractErrorMessage(response, 'persons');
@@ -418,7 +421,8 @@ export async function fetchAdminPersons(accessToken: string): Promise<Person[]> 
     throw new AdminDataError(message, response.status === 401 || response.status === 403 ? 'auth' : 'remote');
   }
 
-  return response.json() as Promise<Person[]>;
+  const rows = await response.json() as Array<{ id: string; name: string; note: string; birth_year?: number | null }>;
+  return rows.map(row => ({ id: row.id, name: row.name, note: row.note, ...(row.birth_year ? { birthYear: row.birth_year } : {}) }));
 }
 
 export async function createPerson(accessToken: string, person: Person): Promise<void> {
@@ -429,6 +433,7 @@ export async function updatePerson(accessToken: string, person: Person): Promise
   await adminRequest(accessToken, `persons?id=eq.${encodeURIComponent(person.id)}`, 'PATCH', {
     name: person.name.trim(),
     note: person.note ?? '',
+    ...(person.birthYear !== undefined ? { birth_year: person.birthYear || null } : {}),
   });
 }
 

@@ -367,16 +367,27 @@ async function fetchPublicPyramid(): Promise<PyramidData | null> {
   }
 }
 
-/** Személyek a képpel együtt (000020); a régebbi sémán kép nélkül, előtte null. */
-async function fetchPublicPersonRows(): Promise<Array<{ id: string; name: string; photoUrl?: string; photoPath?: string }> | null> {
-  try {
-    const rows = await fetchSupabaseRows<{ id: string; name: string; photo_path: string | null }>('public_persons?select=id,name,photo_path&order=id.asc');
-    return rows.map(row => (row.photo_path
-      ? { id: row.id, name: row.name, photoUrl: getPlayerPhotoUrl(row.photo_path), photoPath: row.photo_path }
-      : { id: row.id, name: row.name }));
-  } catch {
-    return fetchSupabaseRows<{ id: string; name: string }>('public_persons?select=id,name&order=id.asc').catch(() => null);
+/**
+ * Személyek a képpel és a születési évvel (000020, 000024). A régebbi sémán
+ * a hiányzó oszlopok nélkül, a 000019 előtt null.
+ */
+async function fetchPublicPersonRows(): Promise<Array<Pick<Person, 'id' | 'name' | 'photoUrl' | 'photoPath' | 'birthYear'>> | null> {
+  type Row = { id: string; name: string; photo_path?: string | null; birth_year?: number | null };
+  const selects = ['id,name,photo_path,birth_year', 'id,name,photo_path', 'id,name'];
+  for (const select of selects) {
+    try {
+      const rows = await fetchSupabaseRows<Row>(`public_persons?select=${select}&order=id.asc`);
+      return rows.map(row => ({
+        id: row.id,
+        name: row.name,
+        ...(row.photo_path ? { photoUrl: getPlayerPhotoUrl(row.photo_path), photoPath: row.photo_path } : {}),
+        ...(row.birth_year ? { birthYear: row.birth_year } : {}),
+      }));
+    } catch {
+      // Következő, régebbi séma.
+    }
   }
+  return null;
 }
 
 async function fetchPublicPlayerRows(): Promise<SupabasePlayerRow[]> {

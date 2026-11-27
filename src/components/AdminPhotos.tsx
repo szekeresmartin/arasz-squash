@@ -6,6 +6,7 @@ import {
   type PhotoSubmission,
 } from '../lib/player-photos';
 import { getPlayerPath } from '../lib/routing';
+import { fetchPendingBirthYears, reviewBirthYear, type BirthYearSubmission } from '../lib/birth-year';
 
 interface AdminPhotosProps {
   publicData: PublicLeagueData;
@@ -24,6 +25,7 @@ export default function AdminPhotos({ publicData, getAccessToken, onDataChanged,
   const [message, setMessage] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
+  const [birthYears, setBirthYears] = useState<BirthYearSubmission[]>([]);
 
   const personById = useMemo(() => new Map(publicData.persons.map(person => [person.id, person])), [publicData]);
   const withPhoto = useMemo(
@@ -37,6 +39,9 @@ export default function AdminPhotos({ publicData, getAccessToken, onDataChanged,
     void (async () => {
       try {
         const token = await getAccessToken();
+        // A születési évek a 000024 előtt még nincsenek: ilyenkor üres lista.
+        const birthYearRows = await fetchPendingBirthYears(token).catch(() => []);
+        if (!cancelled) setBirthYears(birthYearRows);
         const rows = await fetchPendingPhotoSubmissions(token);
         const loaded = await Promise.all(rows.map(async row => {
           const blob = await downloadPhotoSubmission(token, row.storagePath).catch(() => null);
@@ -47,7 +52,7 @@ export default function AdminPhotos({ publicData, getAccessToken, onDataChanged,
         if (!cancelled) {
           setSubmissions(loaded);
           setLoadError(null);
-          onPendingCountChange?.(loaded.filter(row => row.blob).length);
+          onPendingCountChange?.(loaded.filter(row => row.blob).length + birthYearRows.length);
         }
       } catch (error) {
         if (!cancelled) setLoadError(errorText(error));
@@ -102,10 +107,10 @@ export default function AdminPhotos({ publicData, getAccessToken, onDataChanged,
   return (
     <div className="space-y-6 animate-fadeIn" id="admin-photos">
       <div className="bg-white p-5 rounded-xl border">
-        <h3 className="font-display font-bold text-lg text-gray-900">Játékosképek</h3>
+        <h3 className="font-display font-bold text-lg text-gray-900">Adatlap-beküldések</h3>
         <p className="text-xs text-gray-500 mt-1">
-          A játékos-adatlapon bárki beküldhet képet; az csak itt, a jóváhagyás után jelenik meg. Jóváhagyáskor a játékos
-          korábbi képe lecserélődik.
+          A játékos-adatlapon bárki beküldhet képet és születési évet; ezek csak itt, a jóváhagyás után jelennek meg.
+          Jóváhagyáskor a játékos korábbi képe, illetve születési éve lecserélődik.
         </p>
       </div>
 
@@ -159,6 +164,40 @@ export default function AdminPhotos({ publicData, getAccessToken, onDataChanged,
             );
           })}
         </div>
+      </section>
+
+      <section className="bg-white rounded-xl border p-5 space-y-3">
+        <h4 className="text-sm font-bold text-gray-900">Születési évek jóváhagyásra ({birthYears.length})</h4>
+        {birthYears.length === 0 && <p className="text-sm text-gray-500">Nincs beküldött születési év.</p>}
+        <ul className="divide-y divide-gray-100">
+          {birthYears.map(item => {
+            const person = personById.get(item.personId);
+            return (
+              <li key={item.id} className="flex flex-col sm:flex-row sm:items-center gap-2 py-2.5 text-sm">
+                <span className="flex-1">
+                  <a href={getPlayerPath(item.personId)} target="_blank" rel="noreferrer" className="font-bold text-gray-900 hover:text-brand-red">
+                    {person?.name ?? item.personId}
+                  </a>
+                  <span className="ml-2 rounded-md bg-gray-100 px-2 py-0.5 font-mono font-bold text-gray-800">{item.birthYear}</span>
+                  {person?.birthYear && person.birthYear !== item.birthYear && (
+                    <span className="ml-2 text-xs text-amber-700">(most: {person.birthYear})</span>
+                  )}
+                  <span className="block text-xs text-gray-500">
+                    Beküldte: <strong className="text-gray-700">{item.submitterName || '–'}</strong> · {new Date(item.createdAt).toLocaleString('hu-HU', { dateStyle: 'short', timeStyle: 'short' })}
+                  </span>
+                </span>
+                <span className="flex gap-2">
+                  <button type="button" disabled={busyId !== null} onClick={() => void run(item.id, token => reviewBirthYear(token, item.id, true), `Jóváhagyva: ${person?.name ?? item.personId} születési éve ${item.birthYear}.`)} className="inline-flex items-center gap-1 rounded-md bg-emerald-600 px-2.5 py-1 text-xs font-bold text-white disabled:opacity-50">
+                    <Check className="w-3.5 h-3.5" /> Jóváhagyás
+                  </button>
+                  <button type="button" disabled={busyId !== null} onClick={() => void run(item.id, token => reviewBirthYear(token, item.id, false), 'Elutasítva.')} className="inline-flex items-center gap-1 rounded-md border border-gray-200 bg-white px-2.5 py-1 text-xs font-bold text-gray-700 hover:border-rose-400 hover:text-rose-700 disabled:opacity-50">
+                    <X className="w-3.5 h-3.5" /> Elutasítás
+                  </button>
+                </span>
+              </li>
+            );
+          })}
+        </ul>
       </section>
 
       <section className="bg-white rounded-xl border p-5 space-y-4">

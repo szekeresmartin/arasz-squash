@@ -13,6 +13,7 @@ import type { Result } from '../src/types';
 import { buildNewSeasonPayload, generateRoundRobin, proposeRosters, validateRosters } from '../src/lib/new-season';
 import { derivePersonsFromPlayers, findPersonMatches, personSlug, uniquePersonId } from '../src/lib/persons';
 import { getPlayerDirectory } from '../src/lib/player-profiles';
+import { formatBirthYear, isValidBirthYear } from '../src/lib/birth-year';
 import { canChallenge, isValidPyramidScore, pyramidCell, pyramidRows, pyramidTargets } from '../src/lib/pyramid';
 
 const originalFetch = globalThis.fetch;
@@ -201,7 +202,15 @@ try {
   assert.equal(pyramidDirectory.byId.get('b')!.totals.losses, 1);
   assert.equal(pa.seasons.length, 0);
 
-  console.log('Regression checks passed: season, schedule, history, routes, standings, pagination, admin player preservation, new season, persons, pyramid');
+  // Születési év: csak évszám, 1930 és (idei év - 6) között.
+  const now = new Date('2026-11-27T12:00:00Z');
+  assert.equal(isValidBirthYear(1985, now), true);
+  assert.equal(isValidBirthYear(1929, now), false);
+  assert.equal(isValidBirthYear(2021, now), false);
+  assert.equal(isValidBirthYear(1985.5, now), false);
+  assert.equal(formatBirthYear(1985, now), '1985 (idén 41 éves)');
+
+  console.log('Regression checks passed: season, schedule, history, routes, standings, pagination, admin player preservation, new season, persons, pyramid, birth year');
 } finally {
   globalThis.fetch = originalFetch;
   fs.rmSync(temporaryDirectory, { recursive: true, force: true });
