@@ -1,5 +1,5 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowLeftRight, CheckCircle2, Clock, Info, Loader2, Send, Triangle, X } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowLeftRight, CheckCircle2, Clock, Info, Loader2, Maximize2, RotateCw, Send, Triangle, X } from 'lucide-react';
 import type { PublicLeagueData } from '../lib/public-leagues';
 import {
   PYRAMID_CONTACT_EMAIL, PYRAMID_START_DATE, isValidPyramidScore, pyramidCell, pyramidRows, pyramidTargets,
@@ -30,6 +30,17 @@ export function pyramidRowStyle(row: number) {
   return ROW_STYLES[(row - 1) % ROW_STYLES.length];
 }
 
+/** „Tóth Zoltán” → „Tóth Z.”; „dr. Tóth Ádám” → „Tóth Á.” (szűk cellákhoz). */
+export function shortPyramidName(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(part => !/^dr\.?$/i.test(part));
+  if (parts.length < 2) return parts[0] ?? name;
+  return `${parts[0]} ${parts[1].charAt(0)}.`;
+}
+
+function surname(name: string): string {
+  return name.trim().split(/\s+/).filter(part => !/^dr\.?$/i.test(part))[0] ?? name;
+}
+
 const formatDate = (value?: string) =>
   value ? new Date(value.length === 10 ? `${value}T12:00:00` : value).toLocaleDateString('hu-HU', { year: 'numeric', month: 'long', day: 'numeric' }) : '–';
 
@@ -42,6 +53,7 @@ export default function PyramidPage({ publicData, dataStatus, onSubmitted }: Pyr
   const [selected, setSelected] = useState<number | null>(null);
   const [submitOpen, setSubmitOpen] = useState(false);
   const [submitChallenger, setSubmitChallenger] = useState<string | null>(null);
+  const [fullscreen, setFullscreen] = useState(false);
 
   // A főoldali „Eredmény beküldése → Piramis” ide visz, nyitott űrlappal.
   useEffect(() => {
@@ -107,7 +119,18 @@ export default function PyramidPage({ publicData, dataStatus, onSubmitted }: Pyr
         </div>
       </section>
 
-      <section className="rounded-3xl border border-gray-150 bg-white p-4 sm:p-6 shadow-xs space-y-5">
+      <section className="rounded-3xl border border-gray-150 bg-white p-3 sm:p-6 shadow-xs space-y-4">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="font-display text-xl sm:text-2xl font-extrabold text-gray-900">Állás</h2>
+          <button
+            type="button"
+            onClick={() => setFullscreen(true)}
+            className="inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-3.5 py-2 text-sm font-bold text-gray-700 hover:border-brand-red hover:text-brand-red"
+            id="pyramid-fullscreen-open"
+          >
+            <Maximize2 className="h-4 w-4" /> Teljes képernyő
+          </button>
+        </div>
         <div className="sticky top-20 z-20 lg:static min-h-[3.5rem] rounded-2xl border border-gray-150 bg-gray-50/95 backdrop-blur-sm px-4 py-3 text-sm text-gray-600 shadow-sm lg:shadow-none" aria-live="polite">
           {selectedEntry ? (
             <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:justify-between">
@@ -140,46 +163,15 @@ export default function PyramidPage({ publicData, dataStatus, onSubmitted }: Pyr
           )}
         </div>
 
-        {/* Nagy képernyőn piramis, kisebben soronkénti lista. */}
-        <div
-          className="hidden lg:grid gap-1.5"
-          style={{ gridTemplateColumns: `repeat(${rows.length * 2}, minmax(0, 1fr))` }}
-          id="pyramid-grid"
-        >
-          {rows.map((row, rowIndex) => row.map((entry, index) => (
-            <PyramidCell
-              key={entry.personId}
-              entry={entry}
-              row={rowIndex + 1}
-              style={{ gridColumn: `${rows.length - rowIndex + index * 2} / span 2`, gridRow: rowIndex + 1 }}
-              selected={selected === entry.position}
-              isTarget={targets.has(entry.position)}
-              dimmed={selected !== null && selected !== entry.position && !targets.has(entry.position)}
-              onSelect={() => setSelected(current => (current === entry.position ? null : entry.position))}
-            />
-          )))}
-        </div>
-
-        <div className="lg:hidden space-y-3" id="pyramid-list">
-          {rows.map((row, rowIndex) => (
-            <div key={rowIndex} className="space-y-1.5">
-              <p className="text-[10px] font-mono font-bold uppercase tracking-[0.18em] text-gray-400">{rowIndex + 1}. sor</p>
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
-                {row.map(entry => (
-                  <PyramidCell
-                    key={entry.personId}
-                    entry={entry}
-                    row={rowIndex + 1}
-                    selected={selected === entry.position}
-                    isTarget={targets.has(entry.position)}
-                    dimmed={selected !== null && selected !== entry.position && !targets.has(entry.position)}
-                    onSelect={() => setSelected(current => (current === entry.position ? null : entry.position))}
-                  />
-                ))}
-              </div>
-            </div>
-          ))}
-        </div>
+        <PyramidGrid
+          rows={rows}
+          selected={selected}
+          targets={targets}
+          onSelect={position => setSelected(current => (current === position ? null : position))}
+        />
+        <p className="text-center text-[11px] text-gray-400 lg:hidden">
+          Telefonon a „Teljes képernyő” gombbal, elforgatva látszik a legjobban.
+        </p>
       </section>
 
       <PyramidMatchList matches={pyramid.matches} byPerson={byPerson} persons={publicData.persons} />
@@ -202,6 +194,18 @@ export default function PyramidPage({ publicData, dataStatus, onSubmitted }: Pyr
         </p>
       </section>
 
+      {fullscreen && (
+        <PyramidFullscreen
+          rows={rows}
+          selected={selected}
+          targets={targets}
+          byPosition={byPosition}
+          subtitle={lastChange ? `Állás: ${formatDate(lastChange)}` : `${entries.length} játékos`}
+          onSelect={position => setSelected(current => (current === position ? null : position))}
+          onClose={() => setFullscreen(false)}
+        />
+      )}
+
       {submitOpen && (
         <PyramidSubmitDialog
           entries={entries}
@@ -214,8 +218,44 @@ export default function PyramidPage({ publicData, dataStatus, onSubmitted }: Pyr
   );
 }
 
+/** A piramis alakban: 2R oszlop, minden hely 2 oszlop széles, soronként eltolva. */
+function PyramidGrid({
+  rows, selected, targets, onSelect, fill = false,
+}: {
+  rows: PyramidEntry[][];
+  selected: number | null;
+  targets: Set<number>;
+  onSelect: (position: number) => void;
+  fill?: boolean;
+}) {
+  return (
+    <div
+      className={`grid gap-0.5 sm:gap-1 lg:gap-1.5 ${fill ? 'h-full' : ''}`}
+      style={{
+        gridTemplateColumns: `repeat(${rows.length * 2}, minmax(0, 1fr))`,
+        gridTemplateRows: fill ? `repeat(${rows.length}, minmax(0, 1fr))` : undefined,
+      }}
+      id={fill ? 'pyramid-fullscreen-grid' : 'pyramid-grid'}
+    >
+      {rows.map((row, rowIndex) => row.map((entry, index) => (
+        <PyramidCell
+          key={entry.personId}
+          entry={entry}
+          row={rowIndex + 1}
+          large={fill}
+          style={{ gridColumn: `${rows.length - rowIndex + index * 2} / span 2`, gridRow: rowIndex + 1 }}
+          selected={selected === entry.position}
+          isTarget={targets.has(entry.position)}
+          dimmed={selected !== null && selected !== entry.position && !targets.has(entry.position)}
+          onSelect={() => onSelect(entry.position)}
+        />
+      )))}
+    </div>
+  );
+}
+
 function PyramidCell({
-  entry, row, style, selected, isTarget, dimmed, onSelect,
+  entry, row, style, selected, isTarget, dimmed, onSelect, large = false,
 }: {
   entry: PyramidEntry;
   row: number;
@@ -224,8 +264,10 @@ function PyramidCell({
   isTarget: boolean;
   dimmed: boolean;
   onSelect: () => void;
+  large?: boolean;
   key?: string;
 }) {
+  // A felirat a cella szélességéhez igazodik: vezetéknév → „Tóth Z.” → teljes név.
   return (
     <button
       type="button"
@@ -233,13 +275,97 @@ function PyramidCell({
       style={style}
       aria-pressed={selected}
       aria-label={`${entry.position}. ${entry.name}`}
-      className={`flex min-h-[3.5rem] flex-col items-center justify-center rounded-lg border px-1.5 py-1.5 text-center transition-all ${pyramidRowStyle(row)} ${
-        selected ? 'ring-4 ring-brand-red ring-offset-1 z-10' : isTarget ? 'ring-2 ring-brand-red ring-offset-1' : ''
+      className={`@container flex min-w-0 flex-col items-center justify-center overflow-hidden rounded-md sm:rounded-lg border px-0.5 sm:px-1.5 py-1 sm:py-1.5 text-center transition-all ${
+        large ? 'h-full' : 'min-h-[2.75rem] sm:min-h-[3.5rem]'
+      } ${pyramidRowStyle(row)} ${
+        selected ? 'ring-2 sm:ring-4 ring-brand-red ring-offset-1 z-10' : isTarget ? 'ring-2 ring-brand-red ring-offset-1' : ''
       } ${dimmed ? 'opacity-40' : 'hover:-translate-y-0.5 hover:shadow-md'}`}
     >
-      <span className="font-display text-lg font-black leading-none text-gray-900">{entry.position}</span>
-      <span className="mt-1 line-clamp-2 text-[11px] font-semibold leading-tight text-gray-800">{entry.name}</span>
+      <span
+        className="font-display font-black leading-none text-gray-900 text-sm @min-[3.25rem]:text-base @min-[5.5rem]:text-lg"
+        style={large ? { fontSize: 'clamp(0.9rem, min(24cqw, 4.6vh), 3rem)' } : undefined}
+      >
+        {entry.position}
+      </span>
+      <span
+        className="mt-0.5 w-full font-semibold leading-tight text-gray-800 text-[9px] @min-[3.25rem]:text-[10px] @min-[5.5rem]:text-[11px]"
+        style={large ? { fontSize: 'clamp(0.5rem, min(11cqw, 2.6vh), 1.4rem)' } : undefined}
+      >
+        <span className="block truncate @min-[3.25rem]:hidden">{surname(entry.name)}</span>
+        <span className="hidden truncate @min-[3.25rem]:block @min-[5.5rem]:hidden">{shortPyramidName(entry.name)}</span>
+        <span className="hidden @min-[5.5rem]:block"><span className="line-clamp-2">{entry.name}</span></span>
+      </span>
     </button>
+  );
+}
+
+/** Képernyőnyi piramis (telefonon elforgatva, vagy akár egy klubbeli kijelzőn). */
+function PyramidFullscreen({
+  rows, selected, targets, byPosition, subtitle, onSelect, onClose,
+}: {
+  rows: PyramidEntry[][];
+  selected: number | null;
+  targets: Set<number>;
+  byPosition: Map<number, PyramidEntry>;
+  subtitle: string;
+  onSelect: (position: number) => void;
+  onClose: () => void;
+}) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+
+  useEffect(() => {
+    const element = containerRef.current;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    // Ahol lehet (Android, asztali gép), valódi teljes képernyő és fekvő tájolás.
+    try {
+      void element?.requestFullscreen?.()
+        .then(() => {
+          const orientation = screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> };
+          return orientation?.lock?.('landscape');
+        })
+        .catch(() => undefined);
+    } catch {
+      // Nem támogatott (pl. iPhone): marad a teljes oldalas nézet.
+    }
+    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') closeRef.current(); };
+    const onFullscreenChange = () => { if (!document.fullscreenElement) closeRef.current(); };
+    window.addEventListener('keydown', onKey);
+    document.addEventListener('fullscreenchange', onFullscreenChange);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener('keydown', onKey);
+      document.removeEventListener('fullscreenchange', onFullscreenChange);
+      if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
+    };
+  }, []);
+
+  const selectedEntry = selected ? byPosition.get(selected) : undefined;
+
+  return (
+    <div ref={containerRef} className="fixed inset-0 z-[120] flex flex-col bg-white" role="dialog" aria-modal="true" aria-label="Piramis teljes képernyőn" id="pyramid-fullscreen">
+      <div className="flex items-center justify-between gap-3 border-b border-gray-150 px-3 py-2 sm:px-5">
+        <div className="min-w-0">
+          <p className="font-display text-base sm:text-lg font-extrabold text-gray-900 leading-tight">Öntöde Squash Piramis</p>
+          <p className="truncate text-[11px] sm:text-xs text-gray-500">
+            {selectedEntry
+              ? `${selectedEntry.position}. ${selectedEntry.name}${targets.size > 0 ? ` kihívhatja: ${[...targets].map(p => `${p}. ${byPosition.get(p)?.name ?? ''}`).join(', ')}` : ' áll a csúcson'}`
+              : subtitle}
+          </p>
+        </div>
+        <button type="button" onClick={onClose} className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-gray-200 px-3 py-1.5 text-sm font-bold text-gray-700 hover:bg-gray-50">
+          <X className="h-4 w-4" /> Bezárás
+        </button>
+      </div>
+      <p className="flex items-center justify-center gap-1.5 bg-amber-50 px-3 py-1.5 text-[11px] text-amber-800 sm:hidden landscape:hidden">
+        <RotateCw className="h-3.5 w-3.5" /> Fordítsd el a telefont a nagyobb nézethez.
+      </p>
+      <div className="min-h-0 flex-1 p-1.5 sm:p-4">
+        <PyramidGrid rows={rows} selected={selected} targets={targets} onSelect={onSelect} fill />
+      </div>
+    </div>
   );
 }
 
