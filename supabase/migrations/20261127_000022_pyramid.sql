@@ -424,9 +424,8 @@ revoke all on function public.admin_delete_draft_season(text) from public, anon;
 grant execute on function public.admin_delete_draft_season(text) to authenticated;
 
 -- Kezdő állás: a 2026. február 15-i Excel-tábla (indulás: 2025.05.07).
--- „Marton Zoli” = Marton Zoltán, „Khmet Alex” = Kmet Alex. A „Nagy Zoltán”
--- egyelőre külön személy (nagy-zoltan); ha ő Nagy Zoltán1 vagy Nagy Zoltán2,
--- az adminban (Játékos-azonosítók) összevonható.
+-- „Marton Zoli” = Marton Zoltán, „Khmet Alex” = Kmet Alex, a 19. helyen álló
+-- „Nagy Zoltán” = a 16. liga D ligás Nagy Zoltán1 (nagy-zoltan1).
 insert into public.persons (id, name)
 values
   ('hajdu-peter', 'Hajdu Péter'),
@@ -434,7 +433,6 @@ values
   ('bilics-laszlo', 'Bilics László'),
   ('nagy-tamas', 'Nagy Tamás'),
   ('antal-peter', 'Antal Péter'),
-  ('nagy-zoltan', 'Nagy Zoltán'),
   ('nagy-simon', 'Nagy Simon'),
   ('bankics-csaba', 'Bankics Csaba'),
   ('cseh-oliver', 'Cseh Olivér'),
@@ -445,13 +443,13 @@ values
 on conflict (id) do nothing;
 
 insert into public.pyramid_players (person_id, position, display_name, joined_at)
-select v.person_id, v.position, p.name, date '2025-05-07'
+select v.person_id, v.position, case when v.person_id = 'nagy-zoltan1' then 'Nagy Zoltán' else p.name end, date '2025-05-07'
 from (values
   ('toth-zoltan', 1), ('marton-zoltan', 2), ('weisz-gyorgy', 3), ('polgar-istvan', 4),
   ('hajdu-peter', 5), ('nagy-ferenc', 6), ('pek-robert', 7), ('bikali-balazs', 8),
   ('dombay-miklos', 9), ('mesits-sandor', 10), ('toth-istvan', 11), ('sakovics-peter', 12),
   ('kovacs-gabor', 13), ('bilics-laszlo', 14), ('nagy-tamas', 15), ('kulcsar-sandor', 16),
-  ('marko-zoltan', 17), ('antal-peter', 18), ('nagy-zoltan', 19), ('nagy-simon', 20),
+  ('marko-zoltan', 17), ('antal-peter', 18), ('nagy-zoltan1', 19), ('nagy-simon', 20),
   ('varga-lorena', 21), ('bankics-csaba', 22), ('cseh-oliver', 23), ('borzsonyi-balazs', 24),
   ('toth-balint', 25), ('kmet-alex', 26), ('kovacs-laszlo', 27), ('bognar-barna', 28),
   ('makszin-miklos', 29), ('koroknai-viktor', 30), ('nerpel-norbert', 31), ('beres-otto', 32),
