@@ -32,8 +32,10 @@ import {
   updateSubmittedScore,
   createSponsor,
   updateSponsor,
+  createPerson,
   classifyAdminDataError,
 } from './lib/admin-data';
+import { findPersonMatches, uniquePersonId } from './lib/persons';
 import { readStoredAdminSession, ensureFreshAdminSession, signOutAdmin, type AdminSession } from './lib/admin-auth';
 import {
   getLeaguePath,
@@ -47,6 +49,7 @@ const PublicLeagues = lazy(() => import('./components/PublicLeagues'));
 const LeagueHistory = lazy(() => import('./components/LeagueHistory'));
 const AdminPanel = lazy(() => import('./components/AdminPanel'));
 const AdminLogin = lazy(() => import('./components/AdminLogin'));
+const PlayerPages = lazy(() => import('./components/PlayerPages'));
 
 const EMPTY_PUBLIC_DATA: PublicLeagueData = {
   seasons: [],
@@ -56,6 +59,7 @@ const EMPTY_PUBLIC_DATA: PublicLeagueData = {
   results: [],
   standings: [],
   sponsors: [],
+  persons: [],
 };
 
 const isSyntheticCustomMatch = (match: Match) => match.submissionType === 'custom' || match.id.startsWith('m_sub_');
@@ -70,6 +74,7 @@ export default function App() {
   const [currentView, setCurrentView] = useState<AppView>(initialRoute.view);
   const [selectedLeagueId, setSelectedLeagueId] = useState<string | null>(initialRoute.selectedLeagueId);
   const [selectedSubTab, setSelectedSubTab] = useState<string>(initialRoute.selectedSubTab);
+  const [selectedPersonId, setSelectedPersonId] = useState<string | null>(initialRoute.selectedPersonId ?? null);
   const [dataStatus, setDataStatus] = useState<'loading' | 'ready' | 'error'>(
     () => (publicData.leagues.length > 0 ? 'ready' : 'loading'),
   );
@@ -116,8 +121,9 @@ export default function App() {
   useEffect(() => {
     const syncViewFromLocation = () => {
       const path = window.location.pathname;
-      const { view, selectedLeagueId: leagueId, selectedSubTab: subTab } = resolveViewFromPath(path, window.location.search);
+      const { view, selectedLeagueId: leagueId, selectedSubTab: subTab, selectedPersonId: personId } = resolveViewFromPath(path, window.location.search);
       setCurrentView(view);
+      setSelectedPersonId(personId ?? null);
       setSelectedLeagueId(leagueId);
       setSelectedSubTab(subTab);
     };
@@ -141,6 +147,10 @@ export default function App() {
       path = '/rules';
       setSelectedLeagueId(null);
       setSelectedSubTab('tabella');
+    } else if (view === 'players') {
+      path = '/jatekosok';
+      setSelectedLeagueId(null);
+      setSelectedPersonId(null);
     } else if (view === 'history') {
       path = '/ligatortenet';
       setSelectedLeagueId(null);
@@ -188,7 +198,19 @@ export default function App() {
     setAdminActionError(null);
     try {
       const accessToken = await withAdminAccessToken();
-      await createPlayer(accessToken, player, leagueId);
+      let personId: string | undefined;
+      if (publicData.hasPersonTable) {
+        // Azonos nevű, egyértelmű személyhez kötjük; különben új személy jön létre
+        // (kétértelmű esetben a Személyek fülön utólag összevonható).
+        const exact = findPersonMatches(player.name, publicData.persons).filter(match => match.kind === 'exact');
+        if (exact.length === 1) {
+          personId = exact[0].person.id;
+        } else {
+          personId = uniquePersonId(player.name, new Set(publicData.persons.map(person => person.id)));
+          await createPerson(accessToken, { id: personId, name: player.name });
+        }
+      }
+      await createPlayer(accessToken, { ...player, personId }, leagueId);
       refreshPublicLeagueData();
     } catch (error) {
       setAdminActionError(`Játékos hozzáadása sikertelen: ${classifyAdminDataError(error).message}`);
@@ -340,7 +362,7 @@ export default function App() {
     }
 
     try {
-      await approveMatchResultOnSupabase({ matchId, finalScore: approvedScore });
+      await approveMatchResultOnSupabase({ matchId, finalScore: approvedScore }, await withAdminAccessToken());
       refreshPublicLeagueData();
       refreshLatestPublicResults();
     } catch (error) {
@@ -360,7 +382,7 @@ export default function App() {
         const accessToken = await withAdminAccessToken();
         await deleteCustomMatch(accessToken, matchId);
       } else {
-        await resetMatchSubmissionOnSupabase({ matchId });
+        await resetMatchSubmissionOnSupabase({ matchId }, await withAdminAccessToken());
       }
 
       refreshPublicLeagueData();
@@ -382,7 +404,7 @@ export default function App() {
         const accessToken = await withAdminAccessToken();
         await deleteCustomMatch(accessToken, matchId);
       } else {
-        await resetMatchSubmissionOnSupabase({ matchId });
+        await resetMatchSubmissionOnSupabase({ matchId }, await withAdminAccessToken());
       }
 
       refreshPublicLeagueData();
@@ -468,9 +490,19 @@ export default function App() {
           </Suspense>
         )}
 
+        {(currentView === 'players' || currentView === 'player') && (
+          <Suspense fallback={<div className="rounded-2xl border border-gray-150 bg-white px-6 py-10 text-sm text-gray-500">Játékosok betöltése...</div>}>
+            <PlayerPages
+              publicData={publicData}
+              dataStatus={dataStatus}
+              personId={currentView === 'player' ? selectedPersonId : null}
+            />
+          </Suspense>
+        )}
+
         {currentView === 'history' && (
           <Suspense fallback={<div className="rounded-2xl border border-gray-150 bg-white px-6 py-10 text-sm text-gray-500">Liga története betöltése...</div>}>
-            <LeagueHistory />
+            <LeagueHistory publicData={publicData} />
           </Suspense>
         )}
 
@@ -502,6 +534,9 @@ export default function App() {
                 </div>
               )}
               <AdminPanel
+                publicData={publicData}
+                getAccessToken={withAdminAccessToken}
+                onDataChanged={refreshPublicLeagueData}
                 players={players}
                 leagues={leagues}
                 matches={matches}

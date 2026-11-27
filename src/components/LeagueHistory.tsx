@@ -1,6 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight, Image as ImageIcon, Trophy, X } from 'lucide-react';
 import { DIJAZOTTAK_GALLERY, HISTORY_LEAGUES, HISTORY_SEASONS, HistoryLeague } from '../data/leagueHistory';
+import type { PublicLeagueData } from '../lib/public-leagues';
+import { getPlayerDirectory } from '../lib/player-profiles';
+import PlayerLink from './PlayerLink';
 
 type SeasonRow = {
   league: string;
@@ -8,7 +11,7 @@ type SeasonRow = {
   second: string | null;
 };
 
-function LeagueTable({ rows, seasonLabel }: { rows: SeasonRow[]; seasonLabel: string }) {
+function LeagueTable({ rows, seasonLabel, personIdFor }: { rows: SeasonRow[]; seasonLabel: string; personIdFor: (name: string) => string | undefined }) {
   return (
     <div className="overflow-x-auto">
       <table className="min-w-[780px] w-full border-separate border-spacing-0 text-sm">
@@ -37,7 +40,7 @@ function LeagueTable({ rows, seasonLabel }: { rows: SeasonRow[]; seasonLabel: st
                     <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-amber-200 text-[11px] font-bold text-amber-950">
                       1
                     </span>
-                    <span>{row.first}</span>
+                    <PlayerLink personId={personIdFor(row.first)}>{row.first}</PlayerLink>
                   </div>
                 ) : (
                   <span className="text-slate-400">—</span>
@@ -49,7 +52,7 @@ function LeagueTable({ rows, seasonLabel }: { rows: SeasonRow[]; seasonLabel: st
                     <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-slate-300 text-[11px] font-bold text-slate-950">
                       2
                     </span>
-                    <span>{row.second}</span>
+                    <PlayerLink personId={personIdFor(row.second)}>{row.second}</PlayerLink>
                   </div>
                 ) : (
                   <span className="text-slate-400">—</span>
@@ -63,7 +66,8 @@ function LeagueTable({ rows, seasonLabel }: { rows: SeasonRow[]; seasonLabel: st
   );
 }
 
-export default function LeagueHistory() {
+export default function LeagueHistory({ publicData }: { publicData: PublicLeagueData }) {
+  const directory = useMemo(() => getPlayerDirectory(publicData), [publicData]);
   const [selectedSeasonIndex, setSelectedSeasonIndex] = useState(HISTORY_SEASONS.length - 1);
   const [selectedImageIndex, setSelectedImageIndex] = useState<number | null>(null);
 
@@ -174,7 +178,7 @@ export default function LeagueHistory() {
               {selectedRows.length} liga
             </div>
           </div>
-          <LeagueTable rows={selectedRows} seasonLabel={selectedSeasonLabel} />
+          <LeagueTable rows={selectedRows} seasonLabel={selectedSeasonLabel} personIdFor={directory.historyPersonId} />
         </div>
 
       </section>

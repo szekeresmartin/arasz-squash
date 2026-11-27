@@ -1,6 +1,6 @@
 import { getLeagueBySlug, getLeagueSlug } from './league-routes';
 
-export type AppView = 'home' | 'leagues' | 'rules' | 'history' | 'admin';
+export type AppView = 'home' | 'leagues' | 'rules' | 'history' | 'admin' | 'players' | 'player';
 
 export type LeagueTab = 'tabella' | 'eredmenyek' | 'sorsolas' | 'eredmeny_bekuldese' | 'jatekosok' | 'szabalyok';
 
@@ -31,12 +31,41 @@ export function getLeaguePath(leagueId: string, tab: LeagueTab = 'tabella'): str
   return `/bajnoksag/${getLeagueSlug(leagueId)}?tab=${tabStateToParam(tab)}`;
 }
 
+export function getPlayerPath(personId: string): string {
+  return `/jatekos/${encodeURIComponent(personId)}`;
+}
+
+/** Belső navigáció teljes oldalbetöltés nélkül (az App a popstate-re frissül). */
+export function navigateToPath(path: string) {
+  if (typeof window === 'undefined') return;
+  try {
+    window.history.pushState({}, '', path);
+  } catch {
+    window.location.assign(path);
+    return;
+  }
+  window.dispatchEvent(new PopStateEvent('popstate'));
+  window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+}
+
 export function resolveViewFromPath(path: string, search: string): {
   view: AppView;
   selectedLeagueId: string | null;
   selectedSubTab: LeagueTab;
+  selectedPersonId?: string | null;
 } {
   const tab = tabParamToState(new URLSearchParams(search).get('tab'));
+
+  if (path === '/jatekosok' || path === '/jatekos') {
+    return { view: 'players', selectedLeagueId: null, selectedSubTab: 'tabella' };
+  }
+
+  if (path.startsWith('/jatekos/')) {
+    const slug = path.split('/').filter(Boolean)[1] ?? '';
+    let personId = slug;
+    try { personId = decodeURIComponent(slug); } catch { /* Invalid URL encoding. */ }
+    return { view: 'player', selectedLeagueId: null, selectedSubTab: 'tabella', selectedPersonId: personId };
+  }
 
   if (path === '/admin' || path === '/admin/login') {
     return { view: 'admin', selectedLeagueId: null, selectedSubTab: 'tabella' };

@@ -1,12 +1,13 @@
 import React, { useState } from 'react';
-import { Menu, X, Trophy, FileText, Home, Award } from 'lucide-react';
+import { Menu, X, Trophy, FileText, Home, Award, Users } from 'lucide-react';
+import type { AppView } from '../lib/routing';
 
 const brandLogoSrc = new URL('../../data/aos_logo.png', import.meta.url).href;
 const ontodeFeliratSrc = new URL('../../data/sponsors/ontode_felirat.webp', import.meta.url).href;
 
 interface HeaderProps {
-  currentView: 'home' | 'leagues' | 'rules' | 'history' | 'admin';
-  setView: (view: 'home' | 'leagues' | 'rules' | 'history' | 'admin', extra?: { leagueId?: string; subTab?: string }) => void;
+  currentView: AppView;
+  setView: (view: AppView, extra?: { leagueId?: string; subTab?: string }) => void;
 }
 
 export default function Header({ currentView, setView }: HeaderProps) {
@@ -15,11 +16,12 @@ export default function Header({ currentView, setView }: HeaderProps) {
   const navigationItems = [
     { name: 'Kezdőlap', icon: Home, view: 'home' as const },
     { name: 'Bajnokságok', icon: Trophy, view: 'leagues' as const },
+    { name: 'Játékosok', icon: Users, view: 'players' as const },
     { name: 'Liga története', icon: Award, view: 'history' as const },
     { name: 'Szabályzat', icon: FileText, view: 'rules' as const },
   ];
 
-  const handleNavClick = (view: 'home' | 'leagues' | 'rules' | 'history' | 'admin') => {
+  const handleNavClick = (view: AppView) => {
     setView(view);
     setMobileMenuOpen(false);
   };
@@ -52,7 +54,7 @@ export default function Header({ currentView, setView }: HeaderProps) {
           {/* Desktop Navigation - Only Public View Links */}
           <nav className="hidden lg:flex items-center gap-1">
             {navigationItems.map((item) => {
-              const isActive = currentView === item.view;
+              const isActive = currentView === item.view || (item.view === 'players' && currentView === 'player');
               return (
                 <button
                   key={item.name}
@@ -93,7 +95,7 @@ export default function Header({ currentView, setView }: HeaderProps) {
       {mobileMenuOpen && (
         <div className="lg:hidden bg-white border-t border-gray-100 py-4 px-4 space-y-2 animate-fadeIn" id="mobile-navigation-panel">
           {navigationItems.map((item) => {
-            const isActive = currentView === item.view;
+            const isActive = currentView === item.view || (item.view === 'players' && currentView === 'player');
             return (
               <button
                 key={item.name}

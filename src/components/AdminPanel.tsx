@@ -1,7 +1,12 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { parseScheduleCsv, type ScheduleRow } from '../lib/schedule-import';
 import { Player, League, Match, Sponsor, MatchScore } from '../types';
 import { getMatchDisplayPlayerIds, formatMatchScoreLabel } from '../lib/match-order';
+import type { PublicLeagueData } from '../lib/public-leagues';
+import AdminNewSeason from './AdminNewSeason';
+import AdminPersons from './AdminPersons';
+import AdminPhotos from './AdminPhotos';
+import { downloadPhotoSubmission, fetchPendingPhotoSubmissions } from '../lib/player-photos';
 import { 
   Trophy, Users, Calendar, CheckCircle2, XCircle, Edit3, Save, Plus, 
   Trash2, Upload, FileText, AlertTriangle, ShieldCheck, Landmark, 
@@ -9,6 +14,9 @@ import {
 } from 'lucide-react';
 
 interface AdminPanelProps {
+  publicData: PublicLeagueData;
+  getAccessToken: () => Promise<string>;
+  onDataChanged: () => void;
   players: Player[];
   leagues: League[];
   matches: Match[];
@@ -29,6 +37,9 @@ interface AdminPanelProps {
 }
 
 export default function AdminPanel({
+  publicData,
+  getAccessToken,
+  onDataChanged,
   players,
   leagues,
   matches,
@@ -50,6 +61,24 @@ export default function AdminPanel({
 
   // Belső navigációs fülek az adminon belül
   const [activeAdminTab, setActiveAdminTab] = useState<string>('dashboard');
+  const [pendingPhotoCount, setPendingPhotoCount] = useState(0);
+
+  // A beküldött képek száma a menübe (a 000020-as migráció előtt csendben 0).
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        const token = await getAccessToken();
+        const rows = await fetchPendingPhotoSubmissions(token);
+        const arrived = await Promise.all(rows.map(row => downloadPhotoSubmission(token, row.storagePath).then(blob => Boolean(blob)).catch(() => false)));
+        if (!cancelled) setPendingPhotoCount(arrived.filter(Boolean).length);
+      } catch {
+        if (!cancelled) setPendingPhotoCount(0);
+      }
+    })();
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const pendingSubmissions = useMemo(
     () => matches
@@ -1436,6 +1465,9 @@ export default function AdminPanel({
         {[
           { id: 'dashboard', name: 'Dashboard', count: 0 },
           { id: 'jovahagyasok', name: 'Eredmény-jóváhagyás', count: pendingSubmissions.length },
+          { id: 'uj-bajnoksag', name: 'Új bajnokság indítása', count: 0 },
+          { id: 'szemelyek', name: 'Játékos-azonosítók', count: 0 },
+          { id: 'kepek', name: 'Játékosképek', count: pendingPhotoCount },
           { id: 'ligak', name: 'Ligacsoportok', count: 0 },
           { id: 'jatekosok', name: 'Játékosok', count: 0 },
           { id: 'import', name: 'Sorsolás feltöltés', count: 0 },
@@ -1468,6 +1500,20 @@ export default function AdminPanel({
       {/* Jobb oldali munkafelület (Right - 9 cols) */}
       <div className="lg:col-span-9">
         {activeAdminTab === 'dashboard' && renderDashboard()}
+        {activeAdminTab === 'uj-bajnoksag' && (
+          <AdminNewSeason publicData={publicData} getAccessToken={getAccessToken} onDataChanged={onDataChanged} />
+        )}
+        {activeAdminTab === 'szemelyek' && (
+          <AdminPersons publicData={publicData} getAccessToken={getAccessToken} onDataChanged={onDataChanged} />
+        )}
+        {activeAdminTab === 'kepek' && (
+          <AdminPhotos
+            publicData={publicData}
+            getAccessToken={getAccessToken}
+            onDataChanged={onDataChanged}
+            onPendingCountChange={setPendingPhotoCount}
+          />
+        )}
         {activeAdminTab === 'ligak' && renderLeaguesTab()}
         {activeAdminTab === 'jatekosok' && renderPlayersTab()}
         {activeAdminTab === 'import' && renderImportTab()}

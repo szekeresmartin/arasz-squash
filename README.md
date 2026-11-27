@@ -37,6 +37,67 @@ de az új ligákban nem nyitja meg az eredménybeküldést.
 Ellenőrzés: `npm run test` (TypeScript, production build, útvonalak, sorsolás,
 liga története, pontozás, többoldalas adatlekérés és adminimport).
 
+## Játékos-adatlapok és új bajnokság indítása
+
+- `/jatekosok`: játékoslista (aktuális szezon ligánként, vagy mindenki keresővel).
+- `/jatekos/<azonosító>`: adatlap – karrier-összesítő, díjazott helyezések (a liga
+  történeti táblájából), szezononkénti bontás helyezéssel, lenyitva a mérkőzésekkel.
+  A tabellákban, eredményekben és a liga történetében a nevek erre linkelnek.
+- Minden játékos egyedi, szezonokon átívelő azonosítót kap (`persons` tábla,
+  pl. `nagy-zoltan`, `nagy-zoltan-2`). A `players` sorok továbbra is ligabeli
+  nevezések, ezért a régi tabellák nem változnak.
+- Admin → **Új bajnokság indítása**: a jelenlegi tabellákból feljutás/kiesés
+  javaslat (határonként állítható), játékosok átrakása, új nevezők tömeges
+  bemásolása (hasonló nevek esetén választani kell a meglévő játékosok közül),
+  körmérkőzéses sorsolás, majd mentés egy tranzakcióban piszkozatként vagy
+  azonnali indítással.
+- Admin → **Játékos-azonosítók**: név és csak az adminban látható megkülönböztető
+  megjegyzés szerkesztése, személyek összevonása, nevezés leválasztása.
+
+Ehhez egyszer le kell futtatni a Supabase SQL Editorban a
+`supabase/migrations/20261127_000019_persons_and_new_season.sql` fájlt. Előtte a
+nyilvános adatlapok név alapján működnek, az admin új funkciói jelzik a hiányzó
+frissítést.
+
+### Játékosképek
+
+- Az adatlapon kamera ikonos helykitöltő van; rákattintva bárki beküldhet képet
+  (a nevével és a hozzájárulás megerősítésével). A böngésző 4:5 arányra vágja,
+  640×800-ra kicsinyíti és JPEG-be menti, ez a metaadatokat (pl. GPS) is eltávolítja.
+- A beküldött kép a privát `player-photo-submissions` tárolóba kerül, és csak az
+  admin jóváhagyása után (Admin → **Játékosképek**) másolódik a nyilvános
+  `player-photos` tárolóba. Ugyanitt lehet elutasítani vagy egy képet levenni.
+- Visszaélés ellen: játékosonként legfeljebb 3, összesen 30 jóváhagyásra váró kép,
+  képenként legfeljebb 3 MB, csak a kiadott feltöltési helyre lehet feltölteni.
+
+Ehhez a `supabase/migrations/20261127_000020_player_photos.sql` fájlt kell lefuttatni
+(a 000019 után).
+
+## Biztonság és mentés
+
+- **Admin = bejelentkezett felhasználó.** Az adatbázis minden bejelentkezett
+  felhasználót adminnak tekint, ezért a Supabase-ben a regisztrációnak zárva kell
+  lennie: Authentication → Sign In / Providers → „Allow new users to sign up” KI,
+  és „Allow anonymous sign-ins” KI. Új admint a Supabase → Authentication → Users →
+  „Add user” / „Invite” gombbal lehet felvenni.
+- **Eredmény-jóváhagyás csak adminnak:** a `20261127_000021_admin_only_result_approval.sql`
+  migrációt az új weboldal-kód kitétele UTÁN kell lefuttatni.
+- **Biztonsági mentés:** az ingyenes Supabase csomag nem ment. A
+  `.github/workflows/db-backup.yml` naponta titkosított mentést készít (90 napig
+  megőrzi). Beállítás: GitHub → Settings → Secrets and variables → Actions →
+  `SUPABASE_DB_URL` és `BACKUP_PASSPHRASE`; utána Actions → Adatbázis-mentés →
+  „Run workflow” egy próbára. Nyilvános repóban az ütemezett futás 60 nap repó-
+  inaktivitás után leáll; ilyenkor az Actions fülön újra kell engedélyezni.
+- **Visszaállítás** (új vagy üres Supabase projektbe, a mentés letöltése után):
+
+  ```bash
+  gpg -d arasz-squash-db-ÉÉÉÉ-HH-NN.tar.gz.gpg | tar xz
+  psql "$SUPABASE_DB_URL" -f backup/roles.sql -f backup/schema.sql -c 'SET session_replication_role = replica' -f backup/data.sql
+  ```
+
+  A játékosképek (Storage) nincsenek a mentésben; azokat a jóváhagyás előtti
+  beküldőtől vagy a Storage felületről lehet pótolni.
+
 ## Futatás
 
 1. Függőségek telepítése: `npm install`

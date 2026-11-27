@@ -1,4 +1,5 @@
-import { League, Match, Player, Sponsor } from '../types';
+import { League, Match, Person, Player, Sponsor } from '../types';
+import type { NewSeasonPayload } from './new-season';
 
 type SupabaseConfig = {
   supabaseUrl: string;
@@ -272,6 +273,7 @@ export async function createPlayer(accessToken: string, player: Player, leagueId
     phone: player.phone ?? null,
     email: player.email ?? null,
     join_date: player.joinDate ?? null,
+    ...(player.personId ? { person_id: player.personId } : {}),
   });
 }
 
@@ -359,6 +361,95 @@ export async function updateSponsor(accessToken: string, sponsor: Sponsor): Prom
     color_hex: sponsor.colorHex,
     is_active: sponsor.isActive,
   });
+}
+
+// ---------------------------------------------------------------------------
+// Személyek és új bajnokság (20261127_000019 migráció)
+// ---------------------------------------------------------------------------
+
+async function adminRpc<T = void>(accessToken: string, fn: string, args: Record<string, unknown>): Promise<T> {
+  const config = getSupabaseConfig();
+  if (!config) {
+    throw new AdminDataError('A Supabase nincs konfigurálva.', 'config');
+  }
+
+  const response = await fetch(`${config.supabaseUrl}/rest/v1/rpc/${fn}`, {
+    method: 'POST',
+    headers: {
+      apikey: config.supabaseAnonKey,
+      Authorization: `Bearer ${accessToken}`,
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+    },
+    body: JSON.stringify(args),
+  });
+
+  if (!response.ok) {
+    let message = await extractErrorMessage(response, `rpc/${fn}`);
+    if (response.status === 404 || message.includes('PGRST202') || message.includes('Could not find the function')) {
+      message = 'Hiányzik az adatbázis-frissítés: futtasd le a supabase/migrations/20261127_000019_persons_and_new_season.sql fájlt a Supabase SQL Editorban.';
+    }
+    throw new AdminDataError(message, response.status === 401 || response.status === 403 ? 'auth' : 'remote');
+  }
+
+  const text = await response.text();
+  return (text ? JSON.parse(text) : undefined) as T;
+}
+
+export async function fetchAdminPersons(accessToken: string): Promise<Person[]> {
+  const config = getSupabaseConfig();
+  if (!config) {
+    throw new AdminDataError('A Supabase nincs konfigurálva.', 'config');
+  }
+
+  const response = await fetch(`${config.supabaseUrl}/rest/v1/persons?select=id,name,note&order=name.asc`, {
+    headers: {
+      apikey: config.supabaseAnonKey,
+      Authorization: `Bearer ${accessToken}`,
+      Accept: 'application/json',
+    },
+  });
+
+  if (!response.ok) {
+    let message = await extractErrorMessage(response, 'persons');
+    if (response.status === 404 || message.includes('PGRST205') || message.includes('does not exist')) {
+      message = 'Hiányzik az adatbázis-frissítés: futtasd le a supabase/migrations/20261127_000019_persons_and_new_season.sql fájlt a Supabase SQL Editorban.';
+    }
+    throw new AdminDataError(message, response.status === 401 || response.status === 403 ? 'auth' : 'remote');
+  }
+
+  return response.json() as Promise<Person[]>;
+}
+
+export async function createPerson(accessToken: string, person: Person): Promise<void> {
+  await adminRequest(accessToken, 'persons', 'POST', { id: person.id, name: person.name.trim(), note: person.note ?? '' });
+}
+
+export async function updatePerson(accessToken: string, person: Person): Promise<void> {
+  await adminRequest(accessToken, `persons?id=eq.${encodeURIComponent(person.id)}`, 'PATCH', {
+    name: person.name.trim(),
+    note: person.note ?? '',
+  });
+}
+
+export async function setPlayerPerson(accessToken: string, playerId: string, personId: string): Promise<void> {
+  await adminRequest(accessToken, `players?id=eq.${encodeURIComponent(playerId)}`, 'PATCH', { person_id: personId });
+}
+
+export async function mergePersons(accessToken: string, sourceId: string, targetId: string): Promise<void> {
+  await adminRpc(accessToken, 'admin_merge_persons', { p_source_id: sourceId, p_target_id: targetId });
+}
+
+export async function createSeason(accessToken: string, payload: NewSeasonPayload): Promise<string> {
+  return adminRpc<string>(accessToken, 'admin_create_season', { p_payload: payload });
+}
+
+export async function activateSeason(accessToken: string, seasonId: string): Promise<void> {
+  await adminRpc(accessToken, 'admin_activate_season', { p_season_id: seasonId });
+}
+
+export async function deleteDraftSeason(accessToken: string, seasonId: string): Promise<void> {
+  await adminRpc(accessToken, 'admin_delete_draft_season', { p_season_id: seasonId });
 }
 
 export function classifyAdminDataError(error: unknown): AdminDataError {

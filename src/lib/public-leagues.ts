@@ -1,6 +1,8 @@
 import { calculateStandings } from './standings';
 import { fetchPublicRows } from './public-fetch';
-import { League, Match, Player, Result, Sponsor, Standing, Season } from '../types';
+import { League, Match, Person, Player, Result, Sponsor, Standing, Season } from '../types';
+import { derivePersonsFromPlayers } from './persons';
+import { getPlayerPhotoUrl } from './player-photos';
 
 type SupabaseLeagueRow = {
   id: string;
@@ -24,6 +26,7 @@ type SupabasePlayerRow = {
   row_cell: string | null;
   order_index: number;
   active: boolean;
+  person_id?: string | null;
 };
 
 type SupabaseMatchRow = {
@@ -94,6 +97,9 @@ export type PublicLeagueData = {
   results: Result[];
   standings: Standing[];
   sponsors: Sponsor[];
+  persons: Person[];
+  /** Igaz, ha az adatbázisban már van persons tábla (000019-es migráció). */
+  hasPersonTable?: boolean;
 };
 
 let publicLeagueDataCache: PublicLeagueData | null = null;
@@ -153,6 +159,7 @@ function mapPlayerRow(row: SupabasePlayerRow): Player {
     rowCell: row.row_cell ?? undefined,
     order: row.order_index,
     active: row.active,
+    personId: row.person_id ?? undefined,
   };
 }
 
@@ -279,20 +286,23 @@ async function fetchPublicLeagueDataFromSupabase(): Promise<PublicLeagueData> {
   const corePromise = Promise.all([
     fetchSupabaseRows<{ id: string; name: string; is_current: boolean }>('seasons?select=id,name,is_current&order=id.asc'),
     fetchSupabaseRows<SupabaseLeagueRow>('leagues?select=id,season_id,slug,name,sheet_name,class_label,display_order,player_count,rules,is_active&order=display_order.asc'),
-    fetchSupabaseRows<SupabasePlayerRow>('public_players?select=id,league_id,name,source_sheet_name,header_cell,row_cell,order_index,active&order=league_id.asc,order_index.asc'),
+    fetchPublicPlayerRows(),
     fetchPublicMatchesRows(),
     fetchSupabaseRows<SupabaseResultRow>('public_results?select=id,league_id,match_id,player1_id,player2_id,source_sheet,source_cells,raw_home_token,raw_away_token,normalized_sets_won,normalized_sets_lost,kind,status,played_on_court,is_forfeit,imported_at,submitted_at,approved_at,source,source_reference,normalized_token&order=league_id.asc,created_at.desc,id.desc'),
     fetchSupabaseRows<SupabaseSponsorRow>('sponsors?select=id,name,logo_text,logo_path,website_url,color_hex,is_active,display_order&order=display_order.asc'),
+    // A persons tábla a 000019-es migrációval érkezik; előtte névből képzünk azonosítót.
+    fetchPublicPersonRows(),
   ]);
 
-  const [seasonRows, leagueRows, playerRows, matchRows, resultRows, sponsorRows] = await corePromise;
+  const [seasonRows, leagueRows, playerRows, matchRows, resultRows, sponsorRows, personRows] = await corePromise;
   const seasons = seasonRows.map(row => ({ id: row.id, name: row.name, isCurrent: row.is_current }));
   const seasonNameById = new Map(seasons.map(season => [season.id, season.name]));
 
   const playerIdsByLeagueId = new Map<string, string[]>();
-  const activePlayers = playerRows
+  const mappedPlayers = playerRows
     .filter((row) => row.active)
     .map(mapPlayerRow);
+  const { players: activePlayers, persons } = derivePersonsFromPlayers(mappedPlayers, personRows ?? []);
 
   for (const player of activePlayers) {
     const leaguePlayers = playerIdsByLeagueId.get(player.leagueId ?? '');
@@ -326,7 +336,34 @@ async function fetchPublicLeagueDataFromSupabase(): Promise<PublicLeagueData> {
     results,
     standings,
     sponsors: sponsorRows.map(mapSponsorRow),
+    persons,
+    hasPersonTable: personRows !== null,
   };
+}
+
+/** Személyek a képpel együtt (000020); a régebbi sémán kép nélkül, előtte null. */
+async function fetchPublicPersonRows(): Promise<Array<{ id: string; name: string; photoUrl?: string; photoPath?: string }> | null> {
+  try {
+    const rows = await fetchSupabaseRows<{ id: string; name: string; photo_path: string | null }>('public_persons?select=id,name,photo_path&order=id.asc');
+    return rows.map(row => (row.photo_path
+      ? { id: row.id, name: row.name, photoUrl: getPlayerPhotoUrl(row.photo_path), photoPath: row.photo_path }
+      : { id: row.id, name: row.name }));
+  } catch {
+    return fetchSupabaseRows<{ id: string; name: string }>('public_persons?select=id,name&order=id.asc').catch(() => null);
+  }
+}
+
+async function fetchPublicPlayerRows(): Promise<SupabasePlayerRow[]> {
+  const basePath = 'public_players?select=id,league_id,name,source_sheet_name,header_cell,row_cell,order_index,active&order=league_id.asc,order_index.asc';
+  try {
+    return await fetchSupabaseRows<SupabasePlayerRow>(basePath.replace(',active&', ',active,person_id&'));
+  } catch (error) {
+    const message = error instanceof Error ? error.message : '';
+    if (message.includes('status 400')) {
+      return fetchSupabaseRows<SupabasePlayerRow>(basePath);
+    }
+    throw error;
+  }
 }
 
 async function fetchPublicMatchesRows(): Promise<SupabaseMatchRow[]> {
@@ -345,7 +382,7 @@ async function fetchPublicMatchesRows(): Promise<SupabaseMatchRow[]> {
   }
 }
 
-const LOCAL_SNAPSHOT_KEY = 'arasz-squash-public-data-snapshot-v2';
+const LOCAL_SNAPSHOT_KEY = 'arasz-squash-public-data-snapshot-v3';
 
 export function readPublicLeagueDataSnapshot(): PublicLeagueData | null {
   if (typeof window === 'undefined') {
@@ -356,7 +393,7 @@ export function readPublicLeagueDataSnapshot(): PublicLeagueData | null {
     const raw = window.localStorage.getItem(LOCAL_SNAPSHOT_KEY);
     if (!raw) return null;
     const data = JSON.parse(raw) as PublicLeagueData;
-    return ['seasons', 'leagues', 'players', 'matches', 'results', 'standings', 'sponsors']
+    return ['seasons', 'leagues', 'players', 'matches', 'results', 'standings', 'sponsors', 'persons']
       .every(key => Array.isArray(data[key])) ? data : null;
   } catch {
     return null;

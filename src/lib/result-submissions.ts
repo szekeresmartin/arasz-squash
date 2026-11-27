@@ -104,7 +104,8 @@ async function extractRpcErrorMessage(response: Response, rpcName: string): Prom
   return message;
 }
 
-async function postRpc(rpcName: string, body: Record<string, unknown>): Promise<void> {
+/** accessToken: admin műveleteknél a bejelentkezett admin tokenje (lásd 000021). */
+async function postRpc(rpcName: string, body: Record<string, unknown>, accessToken?: string): Promise<void> {
   const config = getSupabaseConfig();
   if (!config) {
     throw new ResultSubmissionError('A Supabase nincs konfigurálva.', 'config');
@@ -114,7 +115,7 @@ async function postRpc(rpcName: string, body: Record<string, unknown>): Promise<
     method: 'POST',
     headers: {
       apikey: config.supabaseAnonKey,
-      Authorization: `Bearer ${config.supabaseAnonKey}`,
+      Authorization: `Bearer ${accessToken ?? config.supabaseAnonKey}`,
       'Content-Type': 'application/json',
       Accept: 'application/json',
     },
@@ -155,19 +156,21 @@ export async function submitCustomMatchResultToSupabase(input: SubmitCustomMatch
   });
 }
 
-export async function resetMatchSubmissionOnSupabase(input: ResetMatchSubmissionInput): Promise<void> {
+/** Csak admin: a bejelentkezett admin tokenjével hívható. */
+export async function resetMatchSubmissionOnSupabase(input: ResetMatchSubmissionInput, accessToken: string): Promise<void> {
   await postRpc('reset_match_submission', {
     p_match_id: input.matchId,
-  });
+  }, accessToken);
 }
 
-export async function approveMatchResultOnSupabase(input: ApproveMatchResultInput): Promise<void> {
+/** Csak admin: a bejelentkezett admin tokenjével hívható. */
+export async function approveMatchResultOnSupabase(input: ApproveMatchResultInput, accessToken: string): Promise<void> {
   await postRpc('approve_match_result', {
     p_match_id: input.matchId,
     p_final_score_home: input.finalScore.player1Sets,
     p_final_score_away: input.finalScore.player2Sets,
     p_is_walkover: input.finalScore.isWalkover ?? null,
-  });
+  }, accessToken);
 }
 
 export async function fetchPublicMatchesForLeague(leagueId: string): Promise<PublicMatchStatusRow[]> {

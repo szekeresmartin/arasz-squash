@@ -5,6 +5,7 @@ import { calculateStandings } from '../lib/standings';
 import { type PublicLeagueData } from '../lib/public-leagues';
 import { getMatchDisplayPlayerIds, formatMatchScoreLabel } from '../lib/match-order';
 import type { SubmitMatchResultOutcome } from '../lib/result-submissions';
+import PlayerLink from './PlayerLink';
 
 const SubmitResult = lazy(() => import('./SubmitResult'));
 
@@ -76,6 +77,7 @@ export default function PublicLeagues({
 
   const playerNameById = useMemo(() => new Map(players.map(player => [player.id, player.name])), [players]);
   const getPlayerName = (id: string) => playerNameById.get(id) || 'Ismeretlen';
+  const personIdByPlayerId = useMemo(() => new Map(players.map(player => [player.id, player.personId])), [players]);
 
   const currentLeague = useMemo(
     () => leagues.find(l => l.id === selectedLeagueId),
@@ -420,10 +422,10 @@ export default function PublicLeagues({
                         {(() => {
                           const displayName = formatStandingName(standing.playerName);
                           return (
-                            <span className="block overflow-hidden whitespace-nowrap text-ellipsis">
+                            <PlayerLink personId={personIdByPlayerId.get(standing.playerId)} className="block overflow-hidden whitespace-nowrap text-ellipsis">
                               <span className="sm:hidden">{displayName.mobile}</span>
                               <span className="hidden sm:inline">{displayName.desktop}</span>
-                            </span>
+                            </PlayerLink>
                           );
                         })()}
                       </td>
@@ -554,13 +556,13 @@ export default function PublicLeagues({
                               <div className="sm:col-span-5 flex items-center gap-2">
                                 <div className="h-6 w-1 bg-gray-300 rounded-xs"></div>
                                 <span className={`text-base font-semibold ${isApproved && score && score.player1Sets > score.player2Sets ? 'text-brand-red font-bold' : 'text-gray-800'}`}>
-                                  {getPlayerName(displayPlayer1Id)}
+                                  <PlayerLink personId={personIdByPlayerId.get(displayPlayer1Id)}>{getPlayerName(displayPlayer1Id)}</PlayerLink>
                                 </span>
                               </div>
                               <div className="sm:col-span-2 text-center text-xs font-semibold text-gray-400 italic">vs</div>
                               <div className="sm:col-span-5 flex items-center gap-2 sm:justify-end">
                                 <span className={`text-base font-semibold ${isApproved && score && score.player2Sets > score.player1Sets ? 'text-brand-red font-bold' : 'text-gray-800'}`}>
-                                  {getPlayerName(displayPlayer2Id)}
+                                  <PlayerLink personId={personIdByPlayerId.get(displayPlayer2Id)}>{getPlayerName(displayPlayer2Id)}</PlayerLink>
                                 </span>
                                 <div className="hidden sm:block h-6 w-1 bg-gray-300 rounded-xs"></div>
                               </div>
@@ -660,13 +662,13 @@ export default function PublicLeagues({
                         <div className="space-y-1">
                           <div className="flex items-center gap-2">
                             <span className={`text-sm ${p1Won ? 'font-bold text-gray-950' : 'text-gray-550'}`}>
-                              {getPlayerName(result.player1Id)}
+                              <PlayerLink personId={personIdByPlayerId.get(result.player1Id)}>{getPlayerName(result.player1Id)}</PlayerLink>
                             </span>
                             {p1Won && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />}
                           </div>
                           <div className="flex items-center gap-2">
                             <span className={`text-sm ${!p1Won ? 'font-bold text-gray-950' : 'text-gray-550'}`}>
-                              {getPlayerName(result.player2Id)}
+                              <PlayerLink personId={personIdByPlayerId.get(result.player2Id)}>{getPlayerName(result.player2Id)}</PlayerLink>
                             </span>
                             {!p1Won && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />}
                           </div>
@@ -714,7 +716,7 @@ export default function PublicLeagues({
                         <Users className="w-4 h-4" />
                       </div>
                       <div>
-                        <h4 className="font-semibold text-gray-900 pr-1">{player.name}</h4>
+                        <h4 className="font-semibold text-gray-900 pr-1"><PlayerLink personId={player.personId}>{player.name}</PlayerLink></h4>
                         <span className="text-[10px] font-mono text-gray-400 uppercase">
                           {player.sourceSheetName || currentLeague?.name || 'Liga játékos'}
                         </span>

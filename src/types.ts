@@ -10,6 +10,19 @@ export interface Player {
   phone?: string;
   email?: string;
   joinDate?: string;
+  /** Szezonokon átívelő személy-azonosító (persons.id). */
+  personId?: string;
+}
+
+export interface Person {
+  id: string;
+  name: string;
+  /** Csak az adminban látható megkülönböztető megjegyzés. */
+  note?: string;
+  /** Jóváhagyott adatlapkép nyilvános címe. */
+  photoUrl?: string;
+  /** A kép útvonala a player-photos tárolóban (az admin törléshez). */
+  photoPath?: string;
 }
 
 export type MatchStatus = 'Tervezett' | 'Beküldve' | 'Jóváhagyva' | 'Elutasítva';

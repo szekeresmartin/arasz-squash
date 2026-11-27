@@ -10,6 +10,9 @@ import { getLeaguePath, resolveViewFromPath } from '../src/lib/routing';
 import { HISTORY_LEAGUES, HISTORY_SEASONS } from '../src/data/leagueHistory';
 import season from '../data/seasons/season-16.json';
 import type { Result } from '../src/types';
+import { buildNewSeasonPayload, generateRoundRobin, proposeRosters, validateRosters } from '../src/lib/new-season';
+import { derivePersonsFromPlayers, findPersonMatches, personSlug, uniquePersonId } from '../src/lib/persons';
+import { getPlayerDirectory } from '../src/lib/player-profiles';
 
 const originalFetch = globalThis.fetch;
 const temporaryDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'arasz-regression-'));
@@ -102,7 +105,65 @@ try {
   writes.length = 0;
   await admin.createPlayer('test-token', { id: 'new-player', name: 'Új játékos' }, 'league-16-e');
   assert.equal(writes[0].body.order_index, 10);
-  console.log('Regression checks passed: season, schedule, history, routes, standings, pagination, admin player preservation');
+
+  // Új bajnokság: körmérkőzés, feljutás/kiesés, adatcsomag.
+  for (let n = 2; n <= 12; n += 1) {
+    const ids = Array.from({ length: n }, (_, i) => `p${i}`);
+    const { pairs, byes } = generateRoundRobin(ids);
+    assert.equal(new Set(pairs.map(pair => [pair.home, pair.away].sort().join())).size, n * (n - 1) / 2);
+    assert.equal(new Set(pairs.map(pair => pair.round)).size, n % 2 === 0 ? n - 1 : n);
+    assert.equal(byes.length, n % 2 === 0 ? 0 : n);
+    for (const round of new Set(pairs.map(pair => pair.round))) {
+      const playing = pairs.filter(pair => pair.round === round).flatMap(pair => [pair.home, pair.away]);
+      assert.equal(new Set(playing).size, playing.length);
+    }
+  }
+  const previous = ['A', 'B', 'C'].map(letter => ({ name: `${letter} liga`, standings: Array.from({ length: 4 }, (_, i) => (
+    { playerId: `${letter}${i}`, personId: `${letter}${i}`, name: `${letter}${i}`, position: i + 1 })) }));
+  const proposal = proposeRosters(previous, [{ up: 1, down: 2 }, { up: 2, down: 1 }]);
+  assert.deepEqual(proposal.map(league => league.map(entry => entry.name)), [
+    ['A0', 'A1', 'B0'], ['A2', 'A3', 'B1', 'B2', 'C0', 'C1'], ['B3', 'C2', 'C3'],
+  ]);
+  const payload = buildNewSeasonPayload({ seasonNumber: 17, seasonName: '17. liga', activate: false,
+    leagues: proposal.map(entries => ({ rules: '', entries })) });
+  assert.equal(payload.season.id, 'season-17');
+  assert.deepEqual(payload.leagues.map(league => league.id), ['league-17-a', 'league-17-b', 'league-17-c']);
+  assert.equal(payload.matches.length, 3 + 15 + 3);
+  assert.equal(new Set(payload.matches.map(match => match.id)).size, payload.matches.length);
+  assert.ok(payload.matches.every(match => payload.players.some(p => p.id === match.player1_id && p.league_id === match.league_id)));
+  for (const league of payload.leagues) {
+    const route = new URL(getLeaguePath(league.id), 'https://example.test');
+    assert.equal(route.pathname, `/bajnoksag/${league.slug}`);
+    assert.equal(resolveViewFromPath(route.pathname, '').selectedLeagueId, league.id);
+  }
+  assert.equal(validateRosters([{ entries: [proposal[0][0], proposal[0][0]] }]).some(issue => issue.level === 'error'), true);
+
+  // Személyek: az SQL person_slug() szabálya, egyedi azonosítók, névegyezés.
+  assert.equal(personSlug('Szűcs Gábor'), 'szucs-gabor');
+  assert.equal(personSlug('Nagy Zoltán2'), 'nagy-zoltan2');
+  assert.equal(uniquePersonId('Nagy Zoltán', new Set(['nagy-zoltan', 'nagy-zoltan-2'])), 'nagy-zoltan-3');
+  const people = [{ id: 'nagy-zoltan1', name: 'Nagy Zoltán1' }, { id: 'nagy-zoltan2', name: 'Nagy Zoltán2' }, { id: 'nemeth-balazs', name: 'Németh Balázs' }];
+  assert.deepEqual(findPersonMatches('Nagy Zoltán', people).map(m => m.kind), ['base', 'base']);
+  assert.deepEqual(findPersonMatches('Némeh Balázs', people).map(m => m.kind), ['similar']);
+  const derived = derivePersonsFromPlayers([
+    { id: 'x', name: 'Némeh Balázs', leagueId: 'league-e' }, { id: 'y', name: 'Németh Balázs', leagueId: 'league-16-d' },
+  ], []);
+  assert.equal(derived.players[0].personId, derived.players[1].personId);
+  const nagy = derivePersonsFromPlayers([
+    { id: 'n15', name: 'Nagy Zoltán', leagueId: 'league-e' },
+    { id: 'n16e', name: 'Nagy Zoltán2', leagueId: 'league-16-e' },
+    { id: 'n16d', name: 'Nagy Zoltán1', leagueId: 'league-16-d' },
+    { id: 'n17', name: 'Nagy Zoltán', leagueId: 'league-17-e' },
+  ], []);
+  assert.deepEqual(nagy.players.map(p => p.personId), ['nagy-zoltan2', 'nagy-zoltan2', 'nagy-zoltan1', 'nagy-zoltan']);
+  const directory = getPlayerDirectory({ seasons: [{ id: 's', name: '15. liga', isCurrent: false }],
+    leagues: [{ id: 'league-a', name: 'A liga', season: '15. liga', seasonId: 's', rules: '', isActive: false, playerIds: [], displayOrder: 1 }],
+    players: derived.players.slice(0, 1).map(p => ({ ...p, leagueId: 'league-a' })), matches: [], results: [], standings: [], persons: derived.persons });
+  assert.equal(directory.historyPersonId('Szerdahelyi Dani'), 'szerdahelyi-daniel');
+  assert.ok(directory.byId.get('weisz-gyorgy')?.honours.some(h => h.place === 1));
+  assert.equal(resolveViewFromPath('/jatekos/nagy-zoltan-2', '').selectedPersonId, 'nagy-zoltan-2');
+
+  console.log('Regression checks passed: season, schedule, history, routes, standings, pagination, admin player preservation, new season, persons');
 } finally {
   globalThis.fetch = originalFetch;
   fs.rmSync(temporaryDirectory, { recursive: true, force: true });

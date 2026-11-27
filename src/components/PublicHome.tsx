@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { League, Match, Player, Result, Season } from '../types';
-import { Trophy, Calendar, CheckSquare, ArrowRight, Newspaper } from 'lucide-react';
+import { Trophy, Calendar, CheckSquare, ArrowRight, Newspaper, Send, ChevronDown } from 'lucide-react';
 import { getLeagueClassLabel } from '../lib/league-routes';
 import { getLatestPublicResultsCache, loadLatestPublicResults, type LatestPublicResultRow } from '../lib/public-results';
 
@@ -14,6 +14,24 @@ interface PublicHomeProps {
   publicResultsRevision: number;
 }
 
+const LAST_SUBMIT_LEAGUE_KEY = 'arasz-squash-last-submit-league';
+
+function readLastSubmitLeague(): string | null {
+  try {
+    return window.localStorage.getItem(LAST_SUBMIT_LEAGUE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function rememberSubmitLeague(leagueId: string) {
+  try {
+    window.localStorage.setItem(LAST_SUBMIT_LEAGUE_KEY, leagueId);
+  } catch {
+    // Privát módban nincs tárhely; ilyenkor egyszerűen nem emlékszünk.
+  }
+}
+
 export default function PublicHome({ seasons, players, leagues, matches, results, setView, publicResultsRevision }: PublicHomeProps) {
   const currentSeason = seasons.find(season => season.isCurrent);
   const activeLeagues = useMemo(() => leagues.filter(league => currentSeason ? league.seasonId === currentSeason.id : league.isActive), [leagues, currentSeason]);
@@ -25,6 +43,22 @@ export default function PublicHome({ seasons, players, leagues, matches, results
   const [latestPublicResults, setLatestPublicResults] = useState<LatestPublicResultRow[]>(cachedLatestResults ?? []);
   const [latestResultsStatus, setLatestResultsStatus] = useState<'loading' | 'ready' | 'error'>(cachedLatestResults ? 'ready' : 'loading');
   const hasVisibleLatestResultsRef = useRef(Boolean(cachedLatestResults));
+  const submitLeagues = useMemo(() => activeLeagues.filter(league => league.isActive), [activeLeagues]);
+  const [submitPickerOpen, setSubmitPickerOpen] = useState(false);
+  const [lastSubmitLeagueId] = useState(() => readLastSubmitLeague());
+
+  const openSubmit = (leagueId: string) => {
+    rememberSubmitLeague(leagueId);
+    setView('leagues', { leagueId, subTab: 'eredmeny_bekuldese' });
+  };
+
+  const handleSubmitClick = () => {
+    if (submitLeagues.length === 1) {
+      openSubmit(submitLeagues[0].id);
+      return;
+    }
+    setSubmitPickerOpen(open => !open);
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -95,6 +129,62 @@ export default function PublicHome({ seasons, players, leagues, matches, results
           <p className="text-base sm:text-lg text-white/85 max-w-xl font-normal leading-relaxed">
             Válassz bajnokságot, és utána nézd meg a tabellát, a sorsolást, az eredményeket vagy küldj be új meccseredményt.
           </p>
+
+          {submitLeagues.length > 0 && (
+            <div className="space-y-4 pt-2">
+              <div className="flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  onClick={handleSubmitClick}
+                  aria-expanded={submitLeagues.length > 1 ? submitPickerOpen : undefined}
+                  aria-controls="home-submit-picker"
+                  className="inline-flex items-center gap-2 rounded-xl bg-white px-5 py-3.5 text-sm font-bold text-brand-maroon shadow-lg shadow-black/10 transition-all hover:-translate-y-0.5 hover:shadow-xl"
+                  id="home-submit-result"
+                >
+                  <Send className="h-4 w-4" />
+                  Eredmény beküldése
+                  {submitLeagues.length > 1 && (
+                    <ChevronDown className={`h-4 w-4 transition-transform ${submitPickerOpen ? 'rotate-180' : ''}`} />
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => document.getElementById('home-leagues')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+                  className="inline-flex items-center gap-2 rounded-xl border border-white/25 px-5 py-3.5 text-sm font-semibold text-white/90 transition-colors hover:bg-white/10"
+                >
+                  Tabellák
+                  <ArrowRight className="h-4 w-4" />
+                </button>
+              </div>
+
+              {submitPickerOpen && (
+                <div id="home-submit-picker" className="max-w-xl rounded-2xl border border-white/15 bg-white/10 p-4 backdrop-blur-md animate-fadeIn">
+                  <p className="mb-3 text-xs font-mono font-bold uppercase tracking-[0.18em] text-white/75">Melyik ligában játszottál?</p>
+                  <div className="flex flex-wrap gap-2">
+                    {submitLeagues.map(league => {
+                      const isLast = league.id === lastSubmitLeagueId;
+                      return (
+                        <button
+                          key={league.id}
+                          type="button"
+                          onClick={() => openSubmit(league.id)}
+                          className={`rounded-lg px-4 py-2.5 text-sm font-bold transition-colors ${
+                            isLast
+                              ? 'bg-white text-brand-maroon hover:bg-white/90'
+                              : 'border border-white/25 text-white hover:bg-white hover:text-brand-maroon'
+                          }`}
+                          id={`home-submit-${league.id}`}
+                        >
+                          {league.name}
+                          {isLast && <span className="ml-1.5 text-[10px] font-mono font-semibold uppercase tracking-wider text-brand-red">legutóbb</span>}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
         </div>
 
         <div className="hidden lg:block absolute -right-12 -bottom-12 w-64 h-64 bg-yellow-400/10 rounded-full blur-3xl"></div>
@@ -196,7 +286,7 @@ export default function PublicHome({ seasons, players, leagues, matches, results
         </div>
       </section>
 
-      <section className="space-y-6">
+      <section className="space-y-6 scroll-mt-24" id="home-leagues">
         <div className="flex flex-col gap-2">
           <span className="bg-brand-red/10 text-brand-red font-mono font-bold text-xs px-2.5 py-1 rounded-md uppercase tracking-wider w-fit">
             Válassz bajnokságot
@@ -249,7 +339,7 @@ export default function PublicHome({ seasons, players, leagues, matches, results
         <div className="max-w-2xl text-center mx-auto space-y-4">
           <h3 className="text-2xl font-display font-extrabold text-gray-900">Első lépés: liga kiválasztása</h3>
           <p className="text-sm text-gray-600 leading-relaxed">
-            A részletes tabella, a fordulók és az eredménybeküldés csak az adott bajnokság oldalán jelenik meg.
+            A részletes tabella és a fordulók az adott bajnokság oldalán találhatók. Eredményt a fenti „Eredmény beküldése” gombbal is beküldhetsz.
           </p>
           <div className="pt-2 flex justify-center gap-3">
             <button
