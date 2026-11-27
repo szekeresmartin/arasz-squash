@@ -7,6 +7,7 @@ import AdminNewSeason from './AdminNewSeason';
 import AdminPersons from './AdminPersons';
 import AdminPhotos from './AdminPhotos';
 import AdminPyramid from './AdminPyramid';
+import AdminGallery from './AdminGallery';
 import { fetchPendingPyramidMatches } from '../lib/pyramid';
 import { downloadPhotoSubmission, fetchPendingPhotoSubmissions } from '../lib/player-photos';
 import { 
@@ -1483,6 +1484,7 @@ export default function AdminPanel({
           { id: 'uj-bajnoksag', name: 'Új bajnokság indítása', count: 0 },
           { id: 'szemelyek', name: 'Játékos-azonosítók', count: 0 },
           { id: 'kepek', name: 'Játékosképek', count: pendingPhotoCount },
+          { id: 'galeria', name: 'Galéria', count: 0 },
           { id: 'ligak', name: 'Ligacsoportok', count: 0 },
           { id: 'jatekosok', name: 'Játékosok', count: 0 },
           { id: 'import', name: 'Sorsolás feltöltés', count: 0 },
@@ -1528,6 +1530,9 @@ export default function AdminPanel({
             onDataChanged={onDataChanged}
             onPendingCountChange={setPendingPyramidCount}
           />
+        )}
+        {activeAdminTab === 'galeria' && (
+          <AdminGallery publicData={publicData} getAccessToken={getAccessToken} onDataChanged={onDataChanged} />
         )}
         {activeAdminTab === 'kepek' && (
           <AdminPhotos

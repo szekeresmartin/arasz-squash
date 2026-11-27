@@ -77,7 +77,7 @@ async function rpc<T>(token: string | null, fn: string, args: Record<string, unk
   return (text ? JSON.parse(text) : undefined) as T;
 }
 
-async function uploadObject(token: string | null, bucket: string, path: string, blob: Blob) {
+export async function uploadStorageObject(token: string | null, bucket: string, path: string, blob: Blob) {
   const config = getConfig();
   const response = await fetch(`${config.supabaseUrl}/storage/v1/object/${bucket}/${encodePath(path)}`, {
     method: 'POST',
@@ -90,7 +90,7 @@ async function uploadObject(token: string | null, bucket: string, path: string, 
   }
 }
 
-async function deleteObjects(token: string, bucket: string, paths: string[]) {
+export async function deleteStorageObjects(token: string, bucket: string, paths: string[]) {
   if (paths.length === 0) return;
   const config = getConfig();
   const response = await fetch(`${config.supabaseUrl}/storage/v1/object/${bucket}`, {
@@ -151,10 +151,38 @@ export async function preparePlayerPhoto(file: File): Promise<Blob> {
   });
 }
 
+/**
+ * Kép kicsinyítése vágás nélkül: a hosszabbik oldal legfeljebb maxEdge px,
+ * JPEG. Az újrarajzolás a metaadatokat (pl. GPS-helyet) is eltávolítja.
+ */
+export async function resizeImageFile(file: File, maxEdge = 2000, quality = 0.85): Promise<{ blob: Blob; width: number; height: number }> {
+  if (!file.type.startsWith('image/') && !/\.(jpe?g|png|webp|heic|heif)$/i.test(file.name)) {
+    throw new PlayerPhotoError(`Csak képfájlt lehet feltölteni (${file.name}).`);
+  }
+  if (file.size > 40 * 1024 * 1024) {
+    throw new PlayerPhotoError(`A kép túl nagy (${file.name}, legfeljebb 40 MB).`);
+  }
+  const image = await loadImage(file);
+  const scale = Math.min(1, maxEdge / Math.max(image.naturalWidth, image.naturalHeight));
+  const width = Math.round(image.naturalWidth * scale);
+  const height = Math.round(image.naturalHeight * scale);
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const context = canvas.getContext('2d');
+  if (!context) throw new PlayerPhotoError('A böngésző nem tudja feldolgozni a képet.');
+  context.imageSmoothingQuality = 'high';
+  context.drawImage(image, 0, 0, width, height);
+  const blob = await new Promise<Blob>((resolve, reject) => {
+    canvas.toBlob(result => (result ? resolve(result) : reject(new PlayerPhotoError('A kép feldolgozása nem sikerült.'))), 'image/jpeg', quality);
+  });
+  return { blob, width, height };
+}
+
 /** Bárki: kép beküldése jóváhagyásra. */
 export async function submitPlayerPhoto(personId: string, submitterName: string, photo: Blob): Promise<void> {
   const path = await rpc<string>(null, 'submit_player_photo', { p_person_id: personId, p_submitter_name: submitterName });
-  await uploadObject(null, PHOTO_SUBMISSION_BUCKET, path, photo);
+  await uploadStorageObject(null, PHOTO_SUBMISSION_BUCKET, path, photo);
 }
 
 // ---------------------------------------------------------------------------
@@ -207,15 +235,15 @@ function randomId() {
 /** Jóváhagyás: a kép a nyilvános tárolóba kerül, a régi kép törlődik. */
 export async function approvePhotoSubmission(token: string, submission: PhotoSubmission, photo: Blob, previousPath?: string): Promise<void> {
   const publicPath = `${submission.personId}/${randomId()}.jpg`;
-  await uploadObject(token, PHOTO_BUCKET, publicPath, photo);
+  await uploadStorageObject(token, PHOTO_BUCKET, publicPath, photo);
   await rpc(token, 'admin_review_photo', { p_submission_id: submission.id, p_approve: true, p_photo_path: publicPath });
-  await deleteObjects(token, PHOTO_SUBMISSION_BUCKET, [submission.storagePath]).catch(() => undefined);
-  if (previousPath) await deleteObjects(token, PHOTO_BUCKET, [previousPath]).catch(() => undefined);
+  await deleteStorageObjects(token, PHOTO_SUBMISSION_BUCKET, [submission.storagePath]).catch(() => undefined);
+  if (previousPath) await deleteStorageObjects(token, PHOTO_BUCKET, [previousPath]).catch(() => undefined);
 }
 
 export async function rejectPhotoSubmission(token: string, submission: PhotoSubmission): Promise<void> {
   await rpc(token, 'admin_review_photo', { p_submission_id: submission.id, p_approve: false });
-  await deleteObjects(token, PHOTO_SUBMISSION_BUCKET, [submission.storagePath]).catch(() => undefined);
+  await deleteStorageObjects(token, PHOTO_SUBMISSION_BUCKET, [submission.storagePath]).catch(() => undefined);
 }
 
 /** A jelenlegi kép levétele az adatlapról. */
@@ -227,5 +255,5 @@ export async function removePersonPhoto(token: string, personId: string, path: s
     body: JSON.stringify({ photo_path: null }),
   });
   if (!response.ok) throw new PlayerPhotoError(await readError(response, `A kép levétele nem sikerült (${response.status}).`));
-  await deleteObjects(token, PHOTO_BUCKET, [path]).catch(() => undefined);
+  await deleteStorageObjects(token, PHOTO_BUCKET, [path]).catch(() => undefined);
 }

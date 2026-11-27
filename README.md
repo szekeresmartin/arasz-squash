@@ -86,6 +86,14 @@ Ehhez a `supabase/migrations/20261127_000020_player_photos.sql` fájlt kell lefu
 - A játékos-adatlapon külön „Piramis” blokk; a meccsek a karrier-összesítőbe
   beleszámítanak. Migráció: `supabase/migrations/20261127_000022_pyramid.sql`.
 
+### Galéria
+
+- Admin → **Galéria**: képek feltöltése a liga történeti oldalának galériájába
+  (egyszerre többet is), ligához/szezonhoz rendelve, opcionális felirattal. A
+  böngésző feltöltés előtt 2000 px-re kicsinyít és eltávolítja a helyadatokat.
+  A feltöltött képek a régiek előtt jelennek meg; felirat, liga és törlés az
+  adminban szerkeszthető. Migráció: `supabase/migrations/20261127_000023_gallery.sql`.
+
 ## Biztonság és mentés
 
 - **Admin = bejelentkezett felhasználó.** Az adatbázis minden bejelentkezett

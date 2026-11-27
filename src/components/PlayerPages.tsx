@@ -97,10 +97,10 @@ function PlayersIndex({ profiles }: { profiles: PlayerProfile[] }) {
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b-2 border-gray-200 pb-4">
         <div>
           <h1 className="font-display font-black text-3xl sm:text-4xl uppercase tracking-tight text-gray-800">Játékosok</h1>
-          <p className="text-sm text-gray-500 mt-1">Kattints egy névre az adatlapért: szezonok, helyezések, mérkőzések.</p>
+          <p className="text-sm text-gray-500 mt-1">Kattints egy névre az adatlapért: ligák, helyezések, mérkőzések.</p>
         </div>
         <div className="flex rounded-xl border border-gray-200 bg-white p-1 text-xs font-bold">
-          {([['current', 'Aktuális szezon'], ['all', 'Mindenki']] as const).map(([id, label]) => (
+          {([['current', 'Aktuális liga'], ['all', 'Mindenki']] as const).map(([id, label]) => (
             <button
               key={id}
               type="button"
@@ -119,7 +119,7 @@ function PlayersIndex({ profiles }: { profiles: PlayerProfile[] }) {
           type="search"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
-          placeholder="Keresés név szerint (minden szezonban)"
+          placeholder="Keresés név szerint (minden ligában)"
           className="w-full bg-transparent text-sm outline-none"
         />
       </label>
@@ -302,7 +302,7 @@ function PlayerProfileView({ profile, photoUrl, canUpload }: { profile: PlayerPr
             </dd>
           </>
         )}
-        <dt className="text-gray-400">Szezonok</dt>
+        <dt className="text-gray-400">Ligák</dt>
         <dd className="text-gray-800">
           {profile.seasons.length > 0 ? String(profile.seasons.length) : '–'}
         </dd>
@@ -349,7 +349,7 @@ function PlayerProfileView({ profile, photoUrl, canUpload }: { profile: PlayerPr
       )}
 
       <section className="bg-white border border-gray-150 rounded-2xl overflow-hidden shadow-xs">
-        <h2 className="bg-brand-red text-white font-display font-bold text-xl px-5 py-3">Szezon bontás</h2>
+        <h2 className="bg-brand-red text-white font-display font-bold text-xl px-5 py-3">Ligánkénti bontás</h2>
         {profile.seasons.length === 0 && profile.pyramid ? (
           <p className="px-5 py-6 text-sm text-gray-500">Ligában nem szerepelt; a Piramis-meccsei lent láthatók.</p>
         ) : profile.seasons.length === 0 ? (

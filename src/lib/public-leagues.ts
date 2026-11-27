@@ -7,6 +7,7 @@ import {
   mapPyramidMatchRow, mapPyramidRow, PUBLIC_PYRAMID_MATCHES_PATH, PUBLIC_PYRAMID_PATH,
   type PyramidData, type PyramidMatchRow, type PyramidRow,
 } from './pyramid';
+import { mapGalleryRow, PUBLIC_GALLERY_PATH, type GalleryPhoto, type GalleryPhotoRow } from './gallery';
 
 type SupabaseLeagueRow = {
   id: string;
@@ -106,6 +107,8 @@ export type PublicLeagueData = {
   hasPersonTable?: boolean;
   /** Piramis ranglista (000022-es migráció); előtte null. */
   pyramid?: PyramidData | null;
+  /** Az admin által feltöltött galériaképek (000023-as migráció); előtte null. */
+  gallery?: GalleryPhoto[] | null;
 };
 
 let publicLeagueDataCache: PublicLeagueData | null = null;
@@ -299,9 +302,10 @@ async function fetchPublicLeagueDataFromSupabase(): Promise<PublicLeagueData> {
     // A persons tábla a 000019-es migrációval érkezik; előtte névből képzünk azonosítót.
     fetchPublicPersonRows(),
     fetchPublicPyramid(),
+    fetchSupabaseRows<GalleryPhotoRow>(PUBLIC_GALLERY_PATH).then(rows => rows.map(mapGalleryRow)).catch(() => null),
   ]);
 
-  const [seasonRows, leagueRows, playerRows, matchRows, resultRows, sponsorRows, personRows, pyramid] = await corePromise;
+  const [seasonRows, leagueRows, playerRows, matchRows, resultRows, sponsorRows, personRows, pyramid, gallery] = await corePromise;
   const seasons = seasonRows.map(row => ({ id: row.id, name: row.name, isCurrent: row.is_current }));
   const seasonNameById = new Map(seasons.map(season => [season.id, season.name]));
 
@@ -346,6 +350,7 @@ async function fetchPublicLeagueDataFromSupabase(): Promise<PublicLeagueData> {
     persons,
     hasPersonTable: personRows !== null,
     pyramid,
+    gallery,
   };
 }
 

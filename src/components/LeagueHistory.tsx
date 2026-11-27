@@ -70,6 +70,11 @@ export default function LeagueHistory({ publicData }: { publicData: PublicLeague
   const directory = useMemo(() => getPlayerDirectory(publicData), [publicData]);
   const [selectedSeasonIndex, setSelectedSeasonIndex] = useState(HISTORY_SEASONS.length - 1);
   const [selectedImageIndex, setSelectedImageIndex] = useState<number | null>(null);
+  // Az admin által feltöltött képek (legújabbak elöl), utána a korábbi díjazott-képek.
+  const galleryImages = useMemo(() => [
+    ...(publicData.gallery ?? []).map(photo => ({ src: photo.url, caption: photo.caption, seasonLabel: photo.seasonLabel })),
+    ...DIJAZOTTAK_GALLERY.map(image => ({ ...image, seasonLabel: '' })),
+  ], [publicData.gallery]);
 
   const selectedSeasonLabel = HISTORY_SEASONS[selectedSeasonIndex];
 
@@ -97,21 +102,21 @@ export default function LeagueHistory({ publicData }: { publicData: PublicLeague
       if (event.key === 'ArrowLeft') {
         setSelectedImageIndex((current) => {
           if (current === null) return current;
-          return (current - 1 + DIJAZOTTAK_GALLERY.length) % DIJAZOTTAK_GALLERY.length;
+          return (current - 1 + galleryImages.length) % galleryImages.length;
         });
       }
 
       if (event.key === 'ArrowRight') {
         setSelectedImageIndex((current) => {
           if (current === null) return current;
-          return (current + 1) % DIJAZOTTAK_GALLERY.length;
+          return (current + 1) % galleryImages.length;
         });
       }
     };
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [selectedImageIndex]);
+  }, [selectedImageIndex, galleryImages.length]);
 
   return (
     <div className="mx-auto max-w-7xl pb-16 animate-fadeIn space-y-8">
@@ -194,7 +199,7 @@ export default function LeagueHistory({ publicData }: { publicData: PublicLeague
         </div>
 
         <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
-          {DIJAZOTTAK_GALLERY.map((image, index) => (
+          {galleryImages.map((image, index) => (
             <button
               key={image.src}
               type="button"
@@ -202,7 +207,7 @@ export default function LeagueHistory({ publicData }: { publicData: PublicLeague
               className={`group overflow-hidden rounded-2xl border border-slate-200 bg-slate-50 shadow-sm focus:outline-none focus:ring-2 focus:ring-teal-500 ${
                 index === 0 ? 'col-span-2 row-span-2' : ''
               }`}
-              aria-label={`Kép megnyitása ${index + 1}.`}
+              aria-label={`Kép megnyitása ${index + 1}.${image.caption ? ` ${image.caption}` : ''}`}
             >
               <div className="relative aspect-[4/3] w-full overflow-hidden">
                 <img
@@ -213,6 +218,11 @@ export default function LeagueHistory({ publicData }: { publicData: PublicLeague
                   loading="lazy"
                 />
                 <div className="absolute inset-0 bg-slate-950/0 transition-colors duration-300 group-hover:bg-slate-950/10" />
+                {image.seasonLabel && (
+                  <span className="absolute left-2 top-2 rounded-full bg-white/90 px-2 py-0.5 text-[10px] font-bold text-slate-800 shadow-sm">
+                    {image.seasonLabel}
+                  </span>
+                )}
               </div>
             </button>
           ))}
@@ -243,8 +253,8 @@ export default function LeagueHistory({ publicData }: { publicData: PublicLeague
 
               <div className="relative overflow-hidden rounded-3xl bg-black shadow-2xl">
                 <img
-                  src={DIJAZOTTAK_GALLERY[selectedImageIndex].src}
-                  alt=""
+                  src={galleryImages[selectedImageIndex].src}
+                  alt={galleryImages[selectedImageIndex].caption}
                   className="max-h-[80vh] w-full object-contain"
                 />
 
@@ -252,7 +262,7 @@ export default function LeagueHistory({ publicData }: { publicData: PublicLeague
                   type="button"
                   onClick={() =>
                     setSelectedImageIndex(
-                      (current) => (current === null ? current : (current - 1 + DIJAZOTTAK_GALLERY.length) % DIJAZOTTAK_GALLERY.length),
+                      (current) => (current === null ? current : (current - 1 + galleryImages.length) % galleryImages.length),
                     )
                   }
                   className="absolute left-3 top-1/2 -translate-y-1/2 grid h-11 w-11 place-items-center rounded-full bg-white/90 text-slate-900 shadow-lg hover:bg-white"
@@ -265,7 +275,7 @@ export default function LeagueHistory({ publicData }: { publicData: PublicLeague
                   type="button"
                   onClick={() =>
                     setSelectedImageIndex(
-                      (current) => (current === null ? current : (current + 1) % DIJAZOTTAK_GALLERY.length),
+                      (current) => (current === null ? current : (current + 1) % galleryImages.length),
                     )
                   }
                   className="absolute right-3 top-1/2 -translate-y-1/2 grid h-11 w-11 place-items-center rounded-full bg-white/90 text-slate-900 shadow-lg hover:bg-white"
@@ -276,8 +286,11 @@ export default function LeagueHistory({ publicData }: { publicData: PublicLeague
               </div>
 
               <div className="mt-4 flex items-center justify-between gap-4 text-white/85">
-                <p className="text-sm font-semibold">
-                  {selectedImageIndex + 1} / {DIJAZOTTAK_GALLERY.length}
+                <p className="text-sm">
+                  {[galleryImages[selectedImageIndex].seasonLabel, galleryImages[selectedImageIndex].caption].filter(Boolean).join(' · ')}
+                </p>
+                <p className="shrink-0 text-sm font-semibold">
+                  {selectedImageIndex + 1} / {galleryImages.length}
                 </p>
               </div>
             </div>
