@@ -1,6 +1,7 @@
 import { HISTORY_LEAGUES, HISTORY_SEASONS } from '../data/leagueHistory';
 import type { League, Match, Person, Player, Result, Season, Standing } from '../types';
 import { HISTORY_NAME_ALIASES, normalizeName, personSlug } from './persons';
+import type { PyramidData } from './pyramid';
 
 type ProfileSourceData = {
   seasons: Season[];
@@ -10,6 +11,36 @@ type ProfileSourceData = {
   results: Result[];
   standings: Standing[];
   persons: Person[];
+  pyramid?: PyramidData | null;
+};
+
+export type ProfilePyramidMatch = {
+  id: string;
+  date: string;
+  role: 'challenger' | 'defender';
+  opponentPersonId: string;
+  opponentName: string;
+  /** A meccs idején elfoglalt helyek. */
+  ownPosition: number;
+  opponentPosition: number;
+  status: 'played' | 'pending';
+  setsFor: number;
+  setsAgainst: number;
+  won: boolean;
+  walkover: boolean;
+  swapped: boolean;
+};
+
+export type ProfilePyramid = {
+  position?: number;
+  size: number;
+  matches: ProfilePyramidMatch[];
+  matchesPlayed: number;
+  wins: number;
+  losses: number;
+  setsWon: number;
+  setsLost: number;
+  walkovers: number;
 };
 
 export type ProfileMatch = {
@@ -60,6 +91,8 @@ export type PlayerProfile = {
   name: string;
   seasons: ProfileSeason[];
   honours: ProfileHonour[];
+  /** A Piramis ranglista: hely és kihívásos meccsek (ha szerepel benne). */
+  pyramid?: ProfilePyramid;
   totals: {
     matchesPlayed: number;
     wins: number;
@@ -200,6 +233,54 @@ function buildPlayerDirectory(data: ProfileSourceData): PlayerDirectory {
     if (season) profile.seasons.push(season);
   }
 
+  // Piramis: aktuális hely és a kihívásos meccsek (a jóváhagyásra várók is).
+  const pyramidEntries = data.pyramid?.entries ?? [];
+  const pyramidNameById = new Map(pyramidEntries.map(entry => [entry.personId, entry.name]));
+  const emptyPyramid = (): ProfilePyramid => ({
+    size: pyramidEntries.length, matches: [], matchesPlayed: 0, wins: 0, losses: 0, setsWon: 0, setsLost: 0, walkovers: 0,
+  });
+  for (const entry of pyramidEntries) {
+    const profile = ensureProfile(entry.personId, entry.name);
+    profile.pyramid = { ...emptyPyramid(), position: entry.position };
+  }
+  for (const match of data.pyramid?.matches ?? []) {
+    const sides = [
+      { personId: match.challengerPersonId, role: 'challenger' as const, opponentId: match.defenderPersonId,
+        own: match.challengerPosition, other: match.defenderPosition, setsFor: match.challengerSets, setsAgainst: match.defenderSets },
+      { personId: match.defenderPersonId, role: 'defender' as const, opponentId: match.challengerPersonId,
+        own: match.defenderPosition, other: match.challengerPosition, setsFor: match.defenderSets, setsAgainst: match.challengerSets },
+    ];
+    for (const side of sides) {
+      const profile = ensureProfile(side.personId, pyramidNameById.get(side.personId) ?? side.personId);
+      const pyramid = profile.pyramid ??= emptyPyramid();
+      const played = match.status === 'approved';
+      const won = side.setsFor > side.setsAgainst;
+      pyramid.matches.push({
+        id: match.id,
+        date: match.playedOn ?? match.createdAt.slice(0, 10),
+        role: side.role,
+        opponentPersonId: side.opponentId,
+        opponentName: pyramidNameById.get(side.opponentId) ?? profiles.get(side.opponentId)?.name ?? side.opponentId,
+        ownPosition: side.own,
+        opponentPosition: side.other,
+        status: played ? 'played' : 'pending',
+        setsFor: side.setsFor,
+        setsAgainst: side.setsAgainst,
+        won,
+        walkover: match.isWalkover,
+        swapped: match.swapped,
+      });
+      if (!played) continue;
+      pyramid.matchesPlayed += 1;
+      if (won) pyramid.wins += 1; else pyramid.losses += 1;
+      if (match.isWalkover) pyramid.walkovers += 1;
+      else { pyramid.setsWon += side.setsFor; pyramid.setsLost += side.setsAgainst; }
+    }
+  }
+  for (const profile of profiles.values()) {
+    profile.pyramid?.matches.sort((a, b) => b.date.localeCompare(a.date));
+  }
+
   // Liga története: nevek → személyek. Kétértelmű névnél nem rendelünk.
   const personsByName = new Map<string, string[]>();
   for (const profile of profiles.values()) {
@@ -267,6 +348,15 @@ function buildPlayerDirectory(data: ProfileSourceData): PlayerDirectory {
       }
     }
     profile.honours.sort((a, b) => b.seasonNumber - a.seasonNumber || a.place - b.place);
+    // A Piramis-meccsek az összesítőbe beleszámítanak.
+    if (profile.pyramid) {
+      profile.totals.matchesPlayed += profile.pyramid.matchesPlayed;
+      profile.totals.wins += profile.pyramid.wins;
+      profile.totals.losses += profile.pyramid.losses;
+      profile.totals.setsWon += profile.pyramid.setsWon;
+      profile.totals.setsLost += profile.pyramid.setsLost;
+      profile.totals.walkovers += profile.pyramid.walkovers;
+    }
   }
 
   const sorted = [...profiles.values()].sort((a, b) => a.name.localeCompare(b.name, 'hu'));

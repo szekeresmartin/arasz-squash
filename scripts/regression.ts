@@ -13,6 +13,7 @@ import type { Result } from '../src/types';
 import { buildNewSeasonPayload, generateRoundRobin, proposeRosters, validateRosters } from '../src/lib/new-season';
 import { derivePersonsFromPlayers, findPersonMatches, personSlug, uniquePersonId } from '../src/lib/persons';
 import { getPlayerDirectory } from '../src/lib/player-profiles';
+import { canChallenge, isValidPyramidScore, pyramidCell, pyramidRows, pyramidTargets } from '../src/lib/pyramid';
 
 const originalFetch = globalThis.fetch;
 const temporaryDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'arasz-regression-'));
@@ -163,7 +164,44 @@ try {
   assert.ok(directory.byId.get('weisz-gyorgy')?.honours.some(h => h.place === 1));
   assert.equal(resolveViewFromPath('/jatekos/nagy-zoltan-2', '').selectedPersonId, 'nagy-zoltan-2');
 
-  console.log('Regression checks passed: season, schedule, history, routes, standings, pagination, admin player preservation, new season, persons');
+  // Piramis: kihívási szabály (a kép példája: 8 → 7, 4, 5), sorok, eredmény.
+  assert.deepEqual(pyramidTargets(8), [4, 5, 7]);
+  assert.deepEqual(pyramidTargets(7), [4, 6]);
+  assert.deepEqual(pyramidTargets(10), [6, 9]);
+  assert.deepEqual(pyramidTargets(2), [1]);
+  assert.deepEqual(pyramidTargets(3), [1, 2]);
+  assert.deepEqual(pyramidTargets(1), []);
+  assert.deepEqual(pyramidTargets(29), [22, 28]);
+  assert.deepEqual(pyramidTargets(36), [28, 35]);
+  assert.deepEqual(pyramidCell(36), { row: 8, index: 7 });
+  assert.equal(canChallenge(13, 8), true);
+  assert.equal(canChallenge(13, 7), false);
+  assert.deepEqual(pyramidRows(Array.from({ length: 11 }, (_, i) => ({ position: 11 - i }))).map(row => row.length), [1, 2, 3, 4, 1]);
+  assert.equal(isValidPyramidScore(3, 2), true);
+  assert.equal(isValidPyramidScore(3, 3), false);
+  assert.equal(isValidPyramidScore(2, 1), false);
+  assert.equal(resolveViewFromPath('/piramis', '').view, 'pyramid');
+  const pyramidDirectory = getPlayerDirectory({
+    seasons: [], leagues: [], players: [], matches: [], results: [], standings: [],
+    persons: [{ id: 'a', name: 'Aa' }, { id: 'b', name: 'Bb' }],
+    pyramid: {
+      entries: [{ personId: 'b', position: 1, name: 'Bb' }, { personId: 'a', position: 2, name: 'Aa' }],
+      matches: [
+        { id: 'm1', challengerPersonId: 'a', defenderPersonId: 'b', challengerPosition: 2, defenderPosition: 1, challengerSets: 3, defenderSets: 1,
+          isWalkover: false, status: 'approved', swapped: true, createdAt: '2026-11-01T10:00:00Z', playedOn: '2026-11-01' },
+        { id: 'm2', challengerPersonId: 'a', defenderPersonId: 'b', challengerPosition: 2, defenderPosition: 1, challengerSets: 3, defenderSets: 0,
+          isWalkover: true, status: 'pending', swapped: false, createdAt: '2026-11-20T10:00:00Z' },
+      ],
+    },
+  });
+  const pa = pyramidDirectory.byId.get('a')!;
+  assert.equal(pa.pyramid?.position, 2);
+  assert.equal(pa.pyramid?.matches.length, 2);
+  assert.deepEqual([pa.totals.matchesPlayed, pa.totals.wins, pa.totals.setsWon, pa.totals.setsLost], [1, 1, 3, 1]);
+  assert.equal(pyramidDirectory.byId.get('b')!.totals.losses, 1);
+  assert.equal(pa.seasons.length, 0);
+
+  console.log('Regression checks passed: season, schedule, history, routes, standings, pagination, admin player preservation, new season, persons, pyramid');
 } finally {
   globalThis.fetch = originalFetch;
   fs.rmSync(temporaryDirectory, { recursive: true, force: true });

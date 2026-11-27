@@ -3,6 +3,10 @@ import { fetchPublicRows } from './public-fetch';
 import { League, Match, Person, Player, Result, Sponsor, Standing, Season } from '../types';
 import { derivePersonsFromPlayers } from './persons';
 import { getPlayerPhotoUrl } from './player-photos';
+import {
+  mapPyramidMatchRow, mapPyramidRow, PUBLIC_PYRAMID_MATCHES_PATH, PUBLIC_PYRAMID_PATH,
+  type PyramidData, type PyramidMatchRow, type PyramidRow,
+} from './pyramid';
 
 type SupabaseLeagueRow = {
   id: string;
@@ -100,6 +104,8 @@ export type PublicLeagueData = {
   persons: Person[];
   /** Igaz, ha az adatbázisban már van persons tábla (000019-es migráció). */
   hasPersonTable?: boolean;
+  /** Piramis ranglista (000022-es migráció); előtte null. */
+  pyramid?: PyramidData | null;
 };
 
 let publicLeagueDataCache: PublicLeagueData | null = null;
@@ -292,9 +298,10 @@ async function fetchPublicLeagueDataFromSupabase(): Promise<PublicLeagueData> {
     fetchSupabaseRows<SupabaseSponsorRow>('sponsors?select=id,name,logo_text,logo_path,website_url,color_hex,is_active,display_order&order=display_order.asc'),
     // A persons tábla a 000019-es migrációval érkezik; előtte névből képzünk azonosítót.
     fetchPublicPersonRows(),
+    fetchPublicPyramid(),
   ]);
 
-  const [seasonRows, leagueRows, playerRows, matchRows, resultRows, sponsorRows, personRows] = await corePromise;
+  const [seasonRows, leagueRows, playerRows, matchRows, resultRows, sponsorRows, personRows, pyramid] = await corePromise;
   const seasons = seasonRows.map(row => ({ id: row.id, name: row.name, isCurrent: row.is_current }));
   const seasonNameById = new Map(seasons.map(season => [season.id, season.name]));
 
@@ -338,7 +345,21 @@ async function fetchPublicLeagueDataFromSupabase(): Promise<PublicLeagueData> {
     sponsors: sponsorRows.map(mapSponsorRow),
     persons,
     hasPersonTable: personRows !== null,
+    pyramid,
   };
+}
+
+/** A Piramis állása és meccsei; a 000022-es migráció előtt null. */
+async function fetchPublicPyramid(): Promise<PyramidData | null> {
+  try {
+    const [rows, matchRows] = await Promise.all([
+      fetchSupabaseRows<PyramidRow>(PUBLIC_PYRAMID_PATH),
+      fetchSupabaseRows<PyramidMatchRow>(PUBLIC_PYRAMID_MATCHES_PATH),
+    ]);
+    return { entries: rows.map(mapPyramidRow), matches: matchRows.map(mapPyramidMatchRow) };
+  } catch {
+    return null;
+  }
 }
 
 /** Személyek a képpel együtt (000020); a régebbi sémán kép nélkül, előtte null. */

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Menu, X, Trophy, FileText, Home, Award, Users } from 'lucide-react';
+import { Menu, X, Trophy, FileText, Home, Award, Users, Triangle } from 'lucide-react';
 import type { AppView } from '../lib/routing';
 
 const brandLogoSrc = new URL('../../data/aos_logo.png', import.meta.url).href;
@@ -16,6 +16,7 @@ export default function Header({ currentView, setView }: HeaderProps) {
   const navigationItems = [
     { name: 'Kezdőlap', icon: Home, view: 'home' as const },
     { name: 'Bajnokságok', icon: Trophy, view: 'leagues' as const },
+    { name: 'Piramis', icon: Triangle, view: 'pyramid' as const },
     { name: 'Játékosok', icon: Users, view: 'players' as const },
     { name: 'Liga története', icon: Award, view: 'history' as const },
     { name: 'Szabályzat', icon: FileText, view: 'rules' as const },

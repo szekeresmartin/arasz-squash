@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { League, Match, Player, Result, Season } from '../types';
 import { Trophy, Calendar, CheckSquare, ArrowRight, Newspaper, Send, ChevronDown } from 'lucide-react';
 import { getLeagueClassLabel } from '../lib/league-routes';
+import { navigateToPath } from '../lib/routing';
 import { getLatestPublicResultsCache, loadLatestPublicResults, type LatestPublicResultRow } from '../lib/public-results';
 
 interface PublicHomeProps {
@@ -12,6 +13,8 @@ interface PublicHomeProps {
   results: Result[];
   setView: (view: 'home' | 'leagues' | 'rules' | 'history' | 'admin', extra?: { leagueId?: string; subTab?: string }) => void;
   publicResultsRevision: number;
+  /** Van-e Piramis ranglista (a 000022-es migráció után). */
+  showPyramid?: boolean;
 }
 
 const LAST_SUBMIT_LEAGUE_KEY = 'arasz-squash-last-submit-league';
@@ -32,7 +35,7 @@ function rememberSubmitLeague(leagueId: string) {
   }
 }
 
-export default function PublicHome({ seasons, players, leagues, matches, results, setView, publicResultsRevision }: PublicHomeProps) {
+export default function PublicHome({ seasons, players, leagues, matches, results, setView, publicResultsRevision, showPyramid = false }: PublicHomeProps) {
   const currentSeason = seasons.find(season => season.isCurrent);
   const activeLeagues = useMemo(() => leagues.filter(league => currentSeason ? league.seasonId === currentSeason.id : league.isActive), [leagues, currentSeason]);
   const activeLeagueIds = useMemo(() => new Set(activeLeagues.map(league => league.id)), [activeLeagues]);
@@ -52,8 +55,13 @@ export default function PublicHome({ seasons, players, leagues, matches, results
     setView('leagues', { leagueId, subTab: 'eredmeny_bekuldese' });
   };
 
+  const openPyramidSubmit = () => {
+    rememberSubmitLeague('piramis');
+    navigateToPath('/piramis?bekuldes=1');
+  };
+
   const handleSubmitClick = () => {
-    if (submitLeagues.length === 1) {
+    if (submitLeagues.length === 1 && !showPyramid) {
       openSubmit(submitLeagues[0].id);
       return;
     }
@@ -180,6 +188,21 @@ export default function PublicHome({ seasons, players, leagues, matches, results
                         </button>
                       );
                     })}
+                    {showPyramid && (
+                      <button
+                        type="button"
+                        onClick={openPyramidSubmit}
+                        className={`rounded-lg px-4 py-2.5 text-sm font-bold transition-colors ${
+                          lastSubmitLeagueId === 'piramis'
+                            ? 'bg-white text-brand-maroon hover:bg-white/90'
+                            : 'border border-white/25 text-white hover:bg-white hover:text-brand-maroon'
+                        }`}
+                        id="home-submit-pyramid"
+                      >
+                        Piramis
+                        {lastSubmitLeagueId === 'piramis' && <span className="ml-1.5 text-[10px] font-mono font-semibold uppercase tracking-wider text-brand-red">legutóbb</span>}
+                      </button>
+                    )}
                   </div>
                 </div>
               )}

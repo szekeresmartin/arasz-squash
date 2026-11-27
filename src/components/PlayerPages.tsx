@@ -1,8 +1,9 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowLeft, ChevronDown, Medal, Search, Trophy } from 'lucide-react';
+import { ArrowLeft, ArrowLeftRight, ChevronDown, Medal, Search, Trophy } from 'lucide-react';
 import type { PublicLeagueData } from '../lib/public-leagues';
-import { getPlayerDirectory, type PlayerProfile, type ProfileSeason } from '../lib/player-profiles';
-import { getLeaguePath, navigateToPath } from '../lib/routing';
+import { getPlayerDirectory, type PlayerProfile, type ProfilePyramid, type ProfileSeason } from '../lib/player-profiles';
+import { pyramidCell } from '../lib/pyramid';
+import { getLeaguePath, navigateToPath, PYRAMID_PATH } from '../lib/routing';
 import { normalizeName } from '../lib/persons';
 import PlayerLink from './PlayerLink';
 import PlayerPhoto from './PlayerPhoto';
@@ -287,20 +288,35 @@ function PlayerProfileView({ profile, photoUrl, canUpload }: { profile: PlayerPr
             </a>
           ) : '–'}
         </dd>
+        {profile.pyramid?.position && (
+          <>
+            <dt className="text-gray-400">Piramis</dt>
+            <dd className="text-gray-800">
+              <a
+                href={PYRAMID_PATH}
+                onClick={(event) => { event.preventDefault(); navigateToPath(PYRAMID_PATH); }}
+                className="hover:text-brand-red hover:underline"
+              >
+                {profile.pyramid.position}. hely ({pyramidCell(profile.pyramid.position).row}. sor) / {profile.pyramid.size} fő
+              </a>
+            </dd>
+          </>
+        )}
         <dt className="text-gray-400">Szezonok</dt>
         <dd className="text-gray-800">
-          {profile.seasons.length > 0
-            ? String(profile.seasons.length)
-            : 'Részletes mérkőzésadat nincs'}
+          {profile.seasons.length > 0 ? String(profile.seasons.length) : '–'}
         </dd>
         <dt className="text-gray-400">Díjazott helyezés</dt>
         <dd className="text-gray-800">{profile.honours.length > 0 ? `${profile.honours.length}, ebből ${titles} bajnoki cím` : '–'}</dd>
       </dl>
       </div>
 
-      {profile.seasons.length > 0 && (
+      {(profile.seasons.length > 0 || totals.matchesPlayed > 0) && (
         <section className="bg-white border border-gray-150 rounded-2xl overflow-hidden shadow-xs">
           <h2 className="bg-[#4FADC9] text-white font-display font-bold text-xl px-5 py-3">Karrier</h2>
+          {profile.pyramid && profile.pyramid.matchesPlayed > 0 && (
+            <p className="px-5 pt-3 text-xs text-gray-400">A ligameccsek és a Piramis-meccsek együtt.</p>
+          )}
           <div className="flex flex-col lg:flex-row items-center gap-8 px-5 py-8">
             <WinDonut wins={totals.wins} losses={totals.losses} winRate={winRate} />
             <StatBars
@@ -334,7 +350,9 @@ function PlayerProfileView({ profile, photoUrl, canUpload }: { profile: PlayerPr
 
       <section className="bg-white border border-gray-150 rounded-2xl overflow-hidden shadow-xs">
         <h2 className="bg-brand-red text-white font-display font-bold text-xl px-5 py-3">Szezon bontás</h2>
-        {profile.seasons.length === 0 ? (
+        {profile.seasons.length === 0 && profile.pyramid ? (
+          <p className="px-5 py-6 text-sm text-gray-500">Ligában nem szerepelt; a Piramis-meccsei lent láthatók.</p>
+        ) : profile.seasons.length === 0 ? (
           <p className="px-5 py-6 text-sm text-gray-500">
             Részletes mérkőzésadat a 15. ligától érhető el; ebből az időszakból nincs nevezése.
             A korábbi díjazott helyezések fent láthatók.
@@ -345,7 +363,102 @@ function PlayerProfileView({ profile, photoUrl, canUpload }: { profile: PlayerPr
           </div>
         )}
       </section>
+
+      {profile.pyramid && <PyramidSection pyramid={profile.pyramid} />}
     </div>
+  );
+}
+
+function PyramidSection({ pyramid }: { pyramid: ProfilePyramid }) {
+  const [open, setOpen] = useState(true);
+  const setDiff = pyramid.setsWon - pyramid.setsLost;
+
+  return (
+    <section className="bg-white border border-gray-150 rounded-2xl overflow-hidden shadow-xs" id="profile-pyramid">
+      <h2 className="bg-brand-maroon text-white font-display font-bold text-xl px-5 py-3 flex items-center justify-between gap-3">
+        <span>Piramis</span>
+        <a
+          href={PYRAMID_PATH}
+          onClick={(event) => { event.preventDefault(); navigateToPath(PYRAMID_PATH); }}
+          className="text-xs font-sans font-semibold text-white/80 hover:text-white hover:underline"
+        >
+          Ranglista →
+        </a>
+      </h2>
+      <div className="flex items-stretch">
+        <div className="w-1 bg-brand-maroon shrink-0" />
+        <div className="flex-1 min-w-0 px-4 sm:px-5 pt-4 pb-1 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+          <h3 className="font-display font-bold text-lg text-gray-700">Kihívásos ranglista</h3>
+          <span className="text-sm font-bold text-gray-600">
+            {pyramid.position ? `${pyramid.position}. hely` : 'már nem szerepel'}
+            {pyramid.position && <span className="font-normal text-gray-400"> / {pyramid.size} fő</span>}
+          </span>
+        </div>
+      </div>
+
+      <button
+        type="button"
+        onClick={() => setOpen(!open)}
+        aria-expanded={open}
+        className="w-full grid grid-cols-[repeat(4,minmax(0,1fr))_2rem] sm:grid-cols-[repeat(5,minmax(0,1fr))_2.5rem] items-center gap-1 bg-gray-50/80 hover:bg-gray-100 px-4 sm:px-5 py-3 text-center text-sm"
+      >
+        <Stat label="Mérk." value={pyramid.matchesPlayed} />
+        <Stat label="Győz." value={pyramid.wins} tone="text-emerald-600" />
+        <Stat label="Vereség" value={pyramid.losses} tone="text-red-500" />
+        <Stat label="Szett" value={`${pyramid.setsWon}:${pyramid.setsLost}`} />
+        <span className="hidden sm:block"><Stat label="Szettkül." value={setDiff > 0 ? `+${setDiff}` : setDiff} /></span>
+        <ChevronDown className={`w-5 h-5 text-gray-500 justify-self-end transition-transform ${open ? 'rotate-180' : ''}`} />
+      </button>
+
+      {open && (
+        <div className="px-4 sm:px-5 pb-4">
+          {pyramid.matches.length === 0 ? (
+            <p className="pt-3 text-sm text-gray-500">Még nem játszott kihívásos meccset.</p>
+          ) : (
+            <table className="w-full text-sm mt-2">
+              <thead>
+                <tr className="text-[11px] uppercase tracking-wider text-gray-400 font-mono border-b border-gray-100">
+                  <th className="py-2 text-left font-semibold w-24">Dátum</th>
+                  <th className="py-2 text-left font-semibold">Ellenfél</th>
+                  <th className="py-2 text-center font-semibold w-20">Eredm.</th>
+                  <th className="py-2 text-right font-semibold w-28 hidden sm:table-cell">Hely</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-100">
+                {pyramid.matches.map(match => (
+                  <tr key={match.id}>
+                    <td className="py-2 font-mono text-xs text-gray-400">{match.date.slice(0, 10).replace(/-/g, '.')}</td>
+                    <td className="py-2">
+                      <PlayerLink personId={match.opponentPersonId} className="text-gray-800">{match.opponentName}</PlayerLink>
+                      <span className="text-xs text-gray-400"> · {match.role === 'challenger' ? 'kihívta' : 'kihívta őt'}</span>
+                    </td>
+                    <td className="py-2 text-center">
+                      {match.status === 'played' ? (
+                        <span className={`inline-block min-w-12 rounded-md px-2 py-0.5 font-mono font-bold text-xs ${match.won ? 'bg-emerald-50 text-emerald-700 border border-emerald-100' : 'bg-red-50 text-red-600 border border-red-100'}`}>
+                          {match.walkover ? (match.won ? 'GY*' : 'V*') : `${match.setsFor}:${match.setsAgainst}`}
+                        </span>
+                      ) : (
+                        <span className="text-[11px] text-gray-400">jóváhagyásra vár</span>
+                      )}
+                    </td>
+                    <td className="py-2 text-right text-xs text-gray-500 hidden sm:table-cell">
+                      {match.status === 'played' && match.swapped ? (
+                        <span className="inline-flex items-center gap-1 font-semibold text-emerald-700">
+                          <ArrowLeftRight className="w-3 h-3" /> {match.ownPosition}. → {match.opponentPosition}.
+                        </span>
+                      ) : `${match.ownPosition}.`}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+          {pyramid.matches.some(match => match.walkover) && (
+            <p className="mt-2 text-[11px] text-gray-400">* A kihívott 2 héten belül nem állt ki (játék nélküli eredmény).</p>
+          )}
+        </div>
+      )}
+    </section>
   );
 }
 

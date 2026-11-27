@@ -1,6 +1,6 @@
 import { getLeagueBySlug, getLeagueSlug } from './league-routes';
 
-export type AppView = 'home' | 'leagues' | 'rules' | 'history' | 'admin' | 'players' | 'player';
+export type AppView = 'home' | 'leagues' | 'rules' | 'history' | 'admin' | 'players' | 'player' | 'pyramid';
 
 export type LeagueTab = 'tabella' | 'eredmenyek' | 'sorsolas' | 'eredmeny_bekuldese' | 'jatekosok' | 'szabalyok';
 
@@ -31,6 +31,8 @@ export function getLeaguePath(leagueId: string, tab: LeagueTab = 'tabella'): str
   return `/bajnoksag/${getLeagueSlug(leagueId)}?tab=${tabStateToParam(tab)}`;
 }
 
+export const PYRAMID_PATH = '/piramis';
+
 export function getPlayerPath(personId: string): string {
   return `/jatekos/${encodeURIComponent(personId)}`;
 }
@@ -55,6 +57,10 @@ export function resolveViewFromPath(path: string, search: string): {
   selectedPersonId?: string | null;
 } {
   const tab = tabParamToState(new URLSearchParams(search).get('tab'));
+
+  if (path === PYRAMID_PATH || path === '/piramis/') {
+    return { view: 'pyramid', selectedLeagueId: null, selectedSubTab: 'tabella' };
+  }
 
   if (path === '/jatekosok' || path === '/jatekos') {
     return { view: 'players', selectedLeagueId: null, selectedSubTab: 'tabella' };

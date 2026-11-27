@@ -73,7 +73,10 @@ export default function AdminPersons({ publicData, getAccessToken, onDataChanged
 
   const describe = (person: Person) => {
     const entries = entriesByPerson.get(person.id) ?? [];
-    return entries.length > 0 ? entries.map(entry => entry.label).join('; ') : 'nincs nevezése';
+    const pyramidPosition = directory.byId.get(person.id)?.pyramid?.position;
+    const parts = entries.map(entry => entry.label);
+    if (pyramidPosition) parts.push(`Piramis ${pyramidPosition}. hely`);
+    return parts.length > 0 ? parts.join('; ') : 'nincs nevezése';
   };
 
   const handleMerge = (source: Person, target: Person) => {
@@ -200,7 +203,10 @@ export default function AdminPersons({ publicData, getAccessToken, onDataChanged
                   </span>
                 </div>
                 <ul className="flex flex-wrap gap-1.5 text-[11px] text-gray-500">
-                  {entries.length === 0 && <li className="italic">nincs nevezése</li>}
+                  {entries.length === 0 && !directory.byId.get(person.id)?.pyramid?.position && <li className="italic">nincs nevezése</li>}
+                  {directory.byId.get(person.id)?.pyramid?.position && (
+                    <li className="rounded-md border border-gray-150 bg-gray-50 px-2 py-0.5">Piramis · {directory.byId.get(person.id)?.pyramid?.position}. hely</li>
+                  )}
                   {entries.map(entry => (
                     <li key={entry.playerId} className="inline-flex items-center gap-1 rounded-md border border-gray-150 bg-gray-50 pl-2 pr-1 py-0.5">
                       {entry.label}

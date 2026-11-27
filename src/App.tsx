@@ -50,6 +50,7 @@ const LeagueHistory = lazy(() => import('./components/LeagueHistory'));
 const AdminPanel = lazy(() => import('./components/AdminPanel'));
 const AdminLogin = lazy(() => import('./components/AdminLogin'));
 const PlayerPages = lazy(() => import('./components/PlayerPages'));
+const PyramidPage = lazy(() => import('./components/PyramidPage'));
 
 const EMPTY_PUBLIC_DATA: PublicLeagueData = {
   seasons: [],
@@ -147,6 +148,10 @@ export default function App() {
       path = '/rules';
       setSelectedLeagueId(null);
       setSelectedSubTab('tabella');
+    } else if (view === 'pyramid') {
+      path = '/piramis';
+      setSelectedLeagueId(null);
+      setSelectedPersonId(null);
     } else if (view === 'players') {
       path = '/jatekosok';
       setSelectedLeagueId(null);
@@ -467,6 +472,7 @@ export default function App() {
             results={results}
             setView={handleSetView}
             publicResultsRevision={latestPublicResultsRevision}
+            showPyramid={Boolean(publicData.pyramid)}
           />
         )}
 
@@ -487,6 +493,12 @@ export default function App() {
         {currentView === 'rules' && (
           <Suspense fallback={<div className="rounded-2xl border border-gray-150 bg-white px-6 py-10 text-sm text-gray-500">Szabályzat betöltése...</div>}>
             <Rules />
+          </Suspense>
+        )}
+
+        {currentView === 'pyramid' && (
+          <Suspense fallback={<div className="rounded-2xl border border-gray-150 bg-white px-6 py-10 text-sm text-gray-500">Piramis betöltése...</div>}>
+            <PyramidPage publicData={publicData} dataStatus={dataStatus} onSubmitted={refreshPublicLeagueData} />
           </Suspense>
         )}
 

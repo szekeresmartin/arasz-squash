@@ -6,6 +6,8 @@ import type { PublicLeagueData } from '../lib/public-leagues';
 import AdminNewSeason from './AdminNewSeason';
 import AdminPersons from './AdminPersons';
 import AdminPhotos from './AdminPhotos';
+import AdminPyramid from './AdminPyramid';
+import { fetchPendingPyramidMatches } from '../lib/pyramid';
 import { downloadPhotoSubmission, fetchPendingPhotoSubmissions } from '../lib/player-photos';
 import { 
   Trophy, Users, Calendar, CheckCircle2, XCircle, Edit3, Save, Plus, 
@@ -62,6 +64,18 @@ export default function AdminPanel({
   // Belső navigációs fülek az adminon belül
   const [activeAdminTab, setActiveAdminTab] = useState<string>('dashboard');
   const [pendingPhotoCount, setPendingPhotoCount] = useState(0);
+  const [pendingPyramidCount, setPendingPyramidCount] = useState(0);
+
+  // A Piramis jóváhagyásra váró eredményei a menübe (a 000022 előtt csendben 0).
+  useEffect(() => {
+    let cancelled = false;
+    void getAccessToken()
+      .then(token => fetchPendingPyramidMatches(token))
+      .then(rows => { if (!cancelled) setPendingPyramidCount(rows.length); })
+      .catch(() => { if (!cancelled) setPendingPyramidCount(0); });
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // A beküldött képek száma a menübe (a 000020-as migráció előtt csendben 0).
   useEffect(() => {
@@ -1465,6 +1479,7 @@ export default function AdminPanel({
         {[
           { id: 'dashboard', name: 'Dashboard', count: 0 },
           { id: 'jovahagyasok', name: 'Eredmény-jóváhagyás', count: pendingSubmissions.length },
+          { id: 'piramis', name: 'Piramis', count: pendingPyramidCount },
           { id: 'uj-bajnoksag', name: 'Új bajnokság indítása', count: 0 },
           { id: 'szemelyek', name: 'Játékos-azonosítók', count: 0 },
           { id: 'kepek', name: 'Játékosképek', count: pendingPhotoCount },
@@ -1505,6 +1520,14 @@ export default function AdminPanel({
         )}
         {activeAdminTab === 'szemelyek' && (
           <AdminPersons publicData={publicData} getAccessToken={getAccessToken} onDataChanged={onDataChanged} />
+        )}
+        {activeAdminTab === 'piramis' && (
+          <AdminPyramid
+            publicData={publicData}
+            getAccessToken={getAccessToken}
+            onDataChanged={onDataChanged}
+            onPendingCountChange={setPendingPyramidCount}
+          />
         )}
         {activeAdminTab === 'kepek' && (
           <AdminPhotos

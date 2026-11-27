@@ -73,6 +73,19 @@ frissítést.
 Ehhez a `supabase/migrations/20261127_000020_player_photos.sql` fájlt kell lefuttatni
 (a 000019 után).
 
+### Piramis ranglista
+
+- `/piramis`: kihívásos ranglista a táblázat szerinti piramisban (1 | 2–3 | 4–6 | …).
+  Egy játékosra kattintva látszik, kit hívhat ki: a szám szerinti előzőt, vagy a
+  felette lévő sorból azt, akinek a négyzete érinti (pl. 8 → 7, 4, 5).
+- Bárki beküldheti a kihívásos meccs eredményét (3 nyert szettig, vagy „játék
+  nélkül”, ha a kihívott 2 héten belül nem állt ki). Az admin jóváhagyja
+  (Admin → **Piramis**); ha a kihívó nyert, a két játékos helyet cserél.
+- Az admin ugyanott kézzel igazíthatja a sorrendet, kivehet játékost, és új
+  belépőket tehet a lista aljára.
+- A játékos-adatlapon külön „Piramis” blokk; a meccsek a karrier-összesítőbe
+  beleszámítanak. Migráció: `supabase/migrations/20261127_000022_pyramid.sql`.
+
 ## Biztonság és mentés
 
 - **Admin = bejelentkezett felhasználó.** Az adatbázis minden bejelentkezett
