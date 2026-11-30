@@ -1,0 +1,29 @@
+# Apache (éles tárhely): az aloldalak (pl. /piramis, /jatekos/...) is az
+# index.html-t kapják, a weboldal maga dönti el, mit mutat. Enélkül a közvetlen
+# link vagy az oldal frissítése 404-et ad. A Netlify-os előnézetnél ugyanezt a
+# netlify.toml intézi.
+
+DirectoryIndex index.html
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteBase /
+  RewriteRule ^index\.html$ - [L]
+  # Létező fájl vagy mappa marad; hiányzó /assets/ fájl ne kapjon index.html-t.
+  RewriteCond %{REQUEST_FILENAME} !-f
+  RewriteCond %{REQUEST_FILENAME} !-d
+  RewriteCond %{REQUEST_URI} !^/assets/
+  RewriteRule . /index.html [L]
+</IfModule>
+
+<IfModule !mod_rewrite.c>
+  FallbackResource /index.html
+</IfModule>
+
+# Gyorsítótár: az index.html mindig friss legyen (új kiadás azonnal látsszon),
+# a hash-elt /assets/ fájlok sokáig tárolhatók.
+<IfModule mod_headers.c>
+  <FilesMatch "^index\.html$">
+    Header set Cache-Control "public, max-age=0, must-revalidate"
+  </FilesMatch>
+</IfModule>
